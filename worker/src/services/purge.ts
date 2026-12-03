@@ -7,6 +7,7 @@ export interface PurgeResult {
   exhibits: number;
   sessions: number;
   idempotencyKeys: number;
+  accounts: number;
 }
 
 const BATCH = 200;
@@ -32,6 +33,7 @@ export async function purgeExpired(env: Env): Promise<PurgeResult> {
     exhibits: 0,
     sessions: 0,
     idempotencyKeys: 0,
+    accounts: 0,
   };
 
   const expiredMedia = await env.DB.prepare(
@@ -89,6 +91,18 @@ export async function purgeExpired(env: Env): Promise<PurgeResult> {
     result.exhibits += 1;
   }
 
+  // 30日経過したアカウントは博物館ごと物理削除する
+  const deletedUsers = await env.DB.prepare(
+    "SELECT id FROM users WHERE deleted_at IS NOT NULL AND deleted_at <= ? LIMIT 5",
+  )
+    .bind(isoPlusDays(-30))
+    .all<{ id: string }>();
+
+  for (const user of deletedUsers.results) {
+    await purgeAccount(env, user.id);
+    result.accounts += 1;
+  }
+
   const sessions = await env.DB.prepare(
     "DELETE FROM sessions WHERE absolute_expires_at <= ?",
   )
@@ -104,4 +118,59 @@ export async function purgeExpired(env: Env): Promise<PurgeResult> {
   result.idempotencyKeys = idempotency.meta.changes ?? 0;
 
   return result;
+}
+/** アカウントに紐づく全データ（R2の実体を含む）を削除する。 */
+async function purgeAccount(env: Env, userId: string): Promise<void> {
+  const museums = await env.DB.prepare("SELECT id FROM museums WHERE owner_user_id = ?")
+    .bind(userId)
+    .all<{ id: string }>();
+
+  for (const museum of museums.results) {
+    const media = await env.DB.prepare(
+      "SELECT object_key, thumb_object_key, source_object_key FROM media_assets WHERE museum_id = ?",
+    )
+      .bind(museum.id)
+      .all<{ object_key: string; thumb_object_key: string | null; source_object_key: string | null }>();
+
+    for (const asset of media.results) {
+      await deleteObjects(env, [asset.object_key, asset.thumb_object_key, asset.source_object_key]);
+    }
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "DELETE FROM memory_object_links WHERE memory_id IN (SELECT id FROM exhibits WHERE museum_id = ?)",
+      ).bind(museum.id),
+      env.DB.prepare(
+        "DELETE FROM world_objects WHERE world_id IN (SELECT id FROM worlds WHERE museum_id = ?)",
+      ).bind(museum.id),
+      env.DB.prepare(
+        "DELETE FROM world_areas WHERE world_id IN (SELECT id FROM worlds WHERE museum_id = ?)",
+      ).bind(museum.id),
+      env.DB.prepare(
+        "DELETE FROM world_progress WHERE world_id IN (SELECT id FROM worlds WHERE museum_id = ?)",
+      ).bind(museum.id),
+      env.DB.prepare("DELETE FROM worlds WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare(
+        "DELETE FROM exhibit_placements WHERE room_id IN (SELECT id FROM rooms WHERE museum_id = ?)",
+      ).bind(museum.id),
+      env.DB.prepare("DELETE FROM media_assets WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM exhibits WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare(
+        "DELETE FROM room_slots WHERE room_id IN (SELECT id FROM rooms WHERE museum_id = ?)",
+      ).bind(museum.id),
+      env.DB.prepare("DELETE FROM rooms WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM unlock_progress WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM unlock_states WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM children WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM entitlements WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM purchases WHERE museum_id = ?").bind(museum.id),
+      env.DB.prepare("DELETE FROM museums WHERE id = ?").bind(museum.id),
+    ]);
+  }
+
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM user_consents WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
 }

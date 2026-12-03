@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { useState } from "react";
 import { api, patchJson } from "@/services/api/client";
+import { exportBackup, importBackup } from "@/services/backup";
 import { useSession } from "@/features/auth/useSession";
 import { buttonClass, Card, ErrorNote, PageHeader } from "@/components/common/ui";
 import type { MuseumSummary } from "@shared/types/api";
@@ -31,6 +32,9 @@ export function SettingsPage() {
   });
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
   const worldName = name ?? world.data?.name ?? "";
 
   const storage = useQuery({
@@ -57,6 +61,53 @@ export function SettingsPage() {
     await api("/api/auth/logout", { method: "POST" });
     await queryClient.invalidateQueries();
     navigate("/login", { replace: true });
+  }
+
+  async function handleExport() {
+    setBackupBusy(true);
+    setError(null);
+    setBackupMessage(null);
+    try {
+      const result = await exportBackup((message) => setBackupMessage(message));
+      setBackupMessage(`${result.memories}件の記録と${result.files}ファイルを書き出しました`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "書き出しに失敗しました");
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function handleImport(file: File) {
+    setBackupBusy(true);
+    setError(null);
+    setBackupMessage(null);
+    try {
+      const result = await importBackup(file, (message) => setBackupMessage(message));
+      await queryClient.invalidateQueries();
+      setBackupMessage(
+        `${result.memories}件の記録と${result.media}ファイルを取り込みました（既存の記録は残っています）`,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "取り込みに失敗しました");
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    setError(null);
+    try {
+      await api("/api/account", {
+        method: "DELETE",
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+      await queryClient.invalidateQueries();
+      navigate("/login", { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "削除に失敗しました");
+    }
   }
 
   function clearDeviceData() {
@@ -163,6 +214,71 @@ export function SettingsPage() {
       </Card>
 
       <Card className="mt-4 p-6">
+        <h2 className="text-lg">バックアップ</h2>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          記録と写真をZIPにまとめて保存できます。復元は「今の博物館に追加」します。
+          既存の記録が消えることはありません。
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={backupBusy}
+            className={buttonClass("primary")}
+          >
+            {backupBusy ? "処理中…" : "バックアップを書き出す"}
+          </button>
+
+          <label className={`${buttonClass("secondary")} cursor-pointer`}>
+            バックアップから復元
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              className="hidden"
+              disabled={backupBusy}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void handleImport(file);
+              }}
+            />
+          </label>
+        </div>
+
+        {backupMessage ? <p className="mt-3 text-xs text-ink-soft">{backupMessage}</p> : null}
+      </Card>
+
+      <Card className="mt-4 border-clay/30 p-6">
+        <h2 className="text-lg">アカウント削除</h2>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          削除すると即座にログアウトし、30日後に記録と写真がすべて消えます。
+          30日以内ならログインし直すことで元に戻せます。
+        </p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor="confirm-delete" className="text-xs text-ink-faint">
+              確認のため「削除」と入力してください
+            </label>
+            <input
+              id="confirm-delete"
+              value={confirmText}
+              onChange={(event) => setConfirmText(event.target.value)}
+              className="mt-1 w-40 rounded-lg border border-line bg-paper px-3 py-2 text-base outline-none focus:border-clay sm:text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleDeleteAccount}
+            disabled={confirmText !== "削除"}
+            className={`${buttonClass("primary")} bg-clay hover:bg-clay/80`}
+          >
+            アカウントを削除
+          </button>
+        </div>
+      </Card>
+
+      <Card className="mt-4 p-6">
         <h2 className="text-lg">端末とデータ</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" onClick={clearDeviceData} className={buttonClass("secondary")}>
@@ -173,7 +289,7 @@ export function SettingsPage() {
           </button>
         </div>
         <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-          バックアップとアカウント削除は準備中です。家族の記録は無料で取り出せる方針です。
+          ログアウトしても記録は残ります。家族の記録は無料で取り出せる方針です。
         </p>
       </Card>
     </main>

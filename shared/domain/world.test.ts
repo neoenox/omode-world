@@ -40,10 +40,25 @@ describe("world", () => {
     });
   });
 
-  it("絵は家の壁、自然は庭に2つ生成する", () => {
-    expect(objectRulesFor("drawing")).toEqual([{ objectType: "framed_art", areaKey: "home" }]);
-    expect(objectRulesFor("nature")).toHaveLength(2);
+  it("絵は家とアートタウン、自然は庭と発見の島に生成する", () => {
+    expect(objectRulesFor("drawing")).toEqual([
+      { objectType: "framed_art", areaKey: "home" },
+      { objectType: "framed_art", areaKey: "art_town" },
+    ]);
+    expect(objectRulesFor("nature")).toHaveLength(4);
+    expect(objectRulesFor("nature").map((rule) => rule.areaKey)).toEqual([
+      "garden",
+      "garden",
+      "discovery_isle",
+      "discovery_isle",
+    ]);
     expect(objectRulesFor("unknown")).toEqual([{ objectType: "framed_art", areaKey: "home" }]);
+  });
+
+  it("エリアごとのアンカーが存在する", () => {
+    for (const areaKey of ["home", "garden", "art_town", "memory_forest", "discovery_isle"]) {
+      expect(WORLD_ANCHORS.some((anchor) => anchor.areaKey === areaKey)).toBe(true);
+    }
   });
 
   it("アンカーは種類ごとに重複しないキーを持つ", () => {

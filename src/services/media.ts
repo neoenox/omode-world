@@ -76,6 +76,16 @@ async function putBinary(path: string, body: Blob, contentType: string): Promise
 
 const SOURCE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+/** バックアップ復元など、再エンコードせずに既存バイト列を送るときに使う。 */
+export async function uploadRawMedia(
+  assetId: string,
+  blob: Blob,
+  contentType: string,
+): Promise<void> {
+  await putBinary(`/api/media/upload/${assetId}`, blob, contentType);
+  await postJson("/api/media/complete", { uploadId: assetId });
+}
+
 export async function uploadImage(
   file: File,
   options: {

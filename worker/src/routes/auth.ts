@@ -29,6 +29,21 @@ const DEV_PROVIDER_USER_ID = "local-dev";
 async function ensureMuseum(env: Env, userId: string): Promise<void> {
   const museum = await findMuseumByOwner(env, userId);
   if (museum) return;
+
+  // 削除猶予中（30日以内）に戻ってきた場合は、元の博物館を復元する
+  const softDeleted = await env.DB.prepare(
+    "SELECT id FROM museums WHERE owner_user_id = ? AND deleted_at IS NOT NULL ORDER BY updated_at DESC LIMIT 1",
+  )
+    .bind(userId)
+    .first<{ id: string }>();
+
+  if (softDeleted) {
+    await env.DB.prepare("UPDATE museums SET deleted_at = NULL, updated_at = ? WHERE id = ?")
+      .bind(nowIso(), softDeleted.id)
+      .run();
+    return;
+  }
+
   await createMuseumForUser(env, { userId, name: "わが家の博物館" });
 }
 

@@ -13,6 +13,8 @@ import { registerExhibitRoutes } from "./routes/exhibits";
 import { registerMediaRoutes } from "./routes/media";
 import { registerSceneRoutes } from "./routes/scene";
 import { registerWorldRoutes } from "./routes/world";
+import { registerBackupRoutes } from "./routes/backup";
+import { registerAccountRoutes } from "./routes/account";
 import { registerDevRoutes } from "./routes/dev";
 import { ZodError } from "zod";
 import { purgeExpired } from "./services/purge";
@@ -30,6 +32,8 @@ registerExhibitRoutes(router);
 registerMediaRoutes(router);
 registerSceneRoutes(router);
 registerWorldRoutes(router);
+registerBackupRoutes(router);
+registerAccountRoutes(router);
 registerDevRoutes(router);
 
 function assertSameOrigin(request: Request, env: Env): void {
