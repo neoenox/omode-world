@@ -1,8 +1,16 @@
 import type { Router } from "../lib/router";
-import { HttpError, json, requireMuseum } from "../lib/http";
+import { HttpError, json, readJson, requireIfMatch, requireMuseum } from "../lib/http";
 import { base64UrlDecode, base64UrlEncode } from "../lib/crypto";
 import { countByCategory, countAllExhibits, listExhibits } from "../repositories/exhibitRepo";
 import { toExhibitSummary } from "../services/mappers";
+import { exhibitCreateSchema, exhibitUpdateSchema } from "@shared/schemas";
+import {
+  createExhibit,
+  deleteExhibit,
+  loadCreatedExhibit,
+  restoreExhibit,
+  updateExhibit,
+} from "../services/exhibitService";
 
 function encodeCursor(eventDate: string, id: string): string {
   return base64UrlEncode(new TextEncoder().encode(`${eventDate}|${id}`));
@@ -47,6 +55,40 @@ export function registerExhibitRoutes(router: Router): void {
       nextCursor: hasMore && last ? encodeCursor(last.event_date, last.id) : null,
       hasMore,
     });
+  });
+
+  router.post("/api/exhibits", async (ctx) => {
+    const { museumId } = requireMuseum(ctx);
+    const body = exhibitCreateSchema.parse(await readJson(ctx.request));
+
+    const result = await createExhibit(ctx.env, museumId, body);
+    const row = await loadCreatedExhibit(ctx.env, museumId, result.id);
+
+    return json(
+      { exhibit: toExhibitSummary(row), newlyUnlocked: result.newlyUnlocked },
+      { status: 201 },
+    );
+  });
+
+  router.post("/api/exhibits/:id/restore", async (ctx) => {
+    const { museumId } = requireMuseum(ctx);
+    await restoreExhibit(ctx.env, museumId, ctx.params.id);
+    return json({ ok: true });
+  });
+
+  router.patch("/api/exhibits/:id", async (ctx) => {
+    const { museumId } = requireMuseum(ctx);
+    const version = requireIfMatch(ctx);
+    const body = exhibitUpdateSchema.parse(await readJson(ctx.request));
+    const updated = await updateExhibit(ctx.env, museumId, ctx.params.id, version, body);
+    return json({ ok: true, version: updated.version });
+  });
+
+  router.delete("/api/exhibits/:id", async (ctx) => {
+    const { museumId } = requireMuseum(ctx);
+    const version = requireIfMatch(ctx);
+    await deleteExhibit(ctx.env, museumId, ctx.params.id, version);
+    return json({ ok: true });
   });
 
   router.get("/api/exhibits/stats", async (ctx) => {
@@ -95,12 +137,15 @@ export function registerExhibitRoutes(router: Router): void {
       thumb_id: row.thumb_id === null ? null : String(row.thumb_id),
     });
 
-    return json({
-      ...summary,
-      description: row.description,
-      childComment: row.child_comment,
-      parentComment: row.parent_comment,
-      version: row.version,
-    });
+    return json(
+      {
+        ...summary,
+        description: row.description,
+        childComment: row.child_comment,
+        parentComment: row.parent_comment,
+        version: row.version,
+      },
+      { headers: { etag: `"v${row.version}"` } },
+    );
   });
 }

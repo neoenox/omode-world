@@ -68,6 +68,19 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
+/** If-Match: "v7" からバージョン番号を取り出す。 */
+export function requireIfMatch(ctx: Ctx): number {
+  const header = ctx.request.headers.get("if-match");
+  if (!header) {
+    throw new HttpError(428, "PRECONDITION_REQUIRED", "If-Match ヘッダが必要です");
+  }
+  const match = /^"?v?(\d+)"?$/.exec(header.trim());
+  if (!match) {
+    throw new HttpError(400, "BAD_REQUEST", "If-Match の形式が不正です");
+  }
+  return Number(match[1]);
+}
+
 export function requireUser(ctx: Ctx): AuthUser {
   if (!ctx.user) {
     throw new HttpError(401, "AUTH_REQUIRED", "ログインが必要です");

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api } from "@/services/api/client";
 import type { MuseumSummary, UnlockStatus } from "@shared/types/api";
 import { buttonClass, Card, PageHeader, Spinner } from "@/components/common/ui";
@@ -45,6 +46,10 @@ function ExhibitTile({ exhibit }: { exhibit: MuseumSummary["recentExhibits"][num
 }
 
 export function MuseumTopPage() {
+  const location = useLocation();
+  const unlocked = ((location.state as { unlocked?: string[] } | null)?.unlocked ?? []).filter(Boolean);
+  const [dismissed, setDismissed] = useState(false);
+
   const museumQuery = useQuery({
     queryKey: ["museum"],
     queryFn: () => api<MuseumSummary>("/api/museum"),
@@ -89,6 +94,29 @@ export function MuseumTopPage() {
           </Link>
         }
       />
+
+      {unlocked.length > 0 && !dismissed ? (
+        <Card className="mt-6 border-clay/40 bg-clay-soft p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">Unlocked</p>
+              <p className="mt-1 font-display text-lg">新しい展示室が開放されました</p>
+              <p className="mt-1 text-sm text-ink-soft">{unlocked.join("、")}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissed(true)}
+              aria-label="閉じる"
+              className="rounded-full px-2 py-1 text-sm text-ink-soft hover:bg-black/5"
+            >
+              ×
+            </button>
+          </div>
+          <Link to="/museum" className={`${buttonClass("secondary")} mt-4`}>
+            見に行く
+          </Link>
+        </Card>
+      ) : null}
 
       <section className="mt-8">
         <Card className="relative overflow-hidden p-8 sm:p-10">

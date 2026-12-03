@@ -1,0 +1,102 @@
+import { ApiError, postJson } from "./api/client";
+
+export interface PreparedImage {
+  original: Blob;
+  thumb: Blob;
+  width: number;
+  height: number;
+}
+
+async function encode(bitmap: ImageBitmap, maxEdge: number, quality: number) {
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("画像を処理できませんでした");
+
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, width, height);
+
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, "image/webp", quality);
+  });
+  if (!blob) throw new Error("画像を変換できませんでした（WebP 非対応のブラウザ）");
+
+  return { blob, width, height };
+}
+
+/**
+ * 端末側で再エンコードする。canvas を通すことで EXIF（GPS・撮影日時・端末情報）は
+ * すべて失われる。長辺 2048px の WebP と 512px のサムネイルを作る。
+ */
+export async function prepareImage(file: File): Promise<PreparedImage> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    bitmap = await createImageBitmap(file);
+  }
+
+  try {
+    const original = await encode(bitmap, 2048, 0.85);
+    const thumb = await encode(bitmap, 512, 0.82);
+    return {
+      original: original.blob,
+      thumb: thumb.blob,
+      width: original.width,
+      height: original.height,
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function putBinary(path: string, body: Blob): Promise<void> {
+  const response = await fetch(path, {
+    method: "PUT",
+    body,
+    credentials: "same-origin",
+    headers: { "content-type": "image/webp" },
+  });
+
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as { code?: string; detail?: string } | null;
+    throw new ApiError(
+      response.status,
+      problem?.code ?? "UPLOAD_FAILED",
+      problem?.detail ?? "アップロードに失敗しました",
+    );
+  }
+}
+
+export async function uploadImage(
+  file: File,
+  onProgress?: (stage: "encode" | "upload" | "complete") => void,
+): Promise<{ mediaId: string; width: number; height: number }> {
+  onProgress?.("encode");
+  const prepared = await prepareImage(file);
+
+  onProgress?.("upload");
+  const started = await postJson<{ uploadId: string }>("/api/media/upload", {
+    mediaType: "image",
+    contentType: "image/webp",
+    fileName: file.name.slice(0, 120),
+  });
+
+  await putBinary(`/api/media/upload/${started.uploadId}?variant=original`, prepared.original);
+  await putBinary(`/api/media/upload/${started.uploadId}?variant=thumb`, prepared.thumb);
+
+  onProgress?.("complete");
+  await postJson("/api/media/complete", {
+    uploadId: started.uploadId,
+    width: prepared.width,
+    height: prepared.height,
+  });
+
+  return { mediaId: started.uploadId, width: prepared.width, height: prepared.height };
+}

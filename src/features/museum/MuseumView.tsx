@@ -6,6 +6,7 @@ import type { ExhibitDetail, MuseumScene } from "@shared/types/api";
 import { useExplorationStore } from "@/stores/explorationStore";
 import { useDeviceProfile } from "@/hooks/useDeviceProfile";
 import { buttonClass, Spinner } from "@/components/common/ui";
+import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 import type { ViewMode } from "@/three/MuseumCanvas";
 
 const MuseumCanvas = lazy(() =>
@@ -14,71 +15,6 @@ const MuseumCanvas = lazy(() =>
 
 interface HealthResponse {
   environment: string;
-}
-
-function DetailSheet({ id, onClose }: { id: string; onClose: () => void }) {
-  const query = useQuery({
-    queryKey: ["exhibit", id],
-    queryFn: () => api<ExhibitDetail>(`/api/exhibits/${id}`),
-  });
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.code === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center sm:items-center">
-      <button
-        type="button"
-        aria-label="閉じる"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-      />
-      <div className="relative z-10 max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-line bg-paper-raised p-6 shadow-2xl sm:rounded-3xl sm:p-8">
-        {query.isPending ? (
-          <Spinner label="展示物を読み込んでいます" />
-        ) : query.isError ? (
-          <p className="text-sm text-ink-soft">展示物を読み込めませんでした。</p>
-        ) : (
-          <article>
-            <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">
-              {query.data.categoryName}
-            </p>
-            <h2 className="mt-2 text-2xl leading-snug">{query.data.title}</h2>
-            <p className="mt-2 text-sm text-ink-faint">
-              {query.data.eventDate}
-              {query.data.ageLabel ? ` ・ ${query.data.ageLabel}` : ""}
-            </p>
-
-            {query.data.description ? (
-              <p className="mt-5 text-sm leading-relaxed text-ink-soft">{query.data.description}</p>
-            ) : null}
-
-            {query.data.childComment ? (
-              <blockquote className="mt-5 border-l-2 border-clay pl-4 text-sm leading-relaxed">
-                {query.data.childComment}
-                <footer className="mt-1 text-xs text-ink-faint">子どものことば</footer>
-              </blockquote>
-            ) : null}
-
-            {query.data.parentComment ? (
-              <p className="mt-4 rounded-xl bg-clay-soft px-4 py-3 text-sm leading-relaxed">
-                {query.data.parentComment}
-              </p>
-            ) : null}
-
-            <button type="button" onClick={onClose} className={`${buttonClass("secondary")} mt-6`}>
-              閉じる
-            </button>
-          </article>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export function MuseumView() {
@@ -229,7 +165,7 @@ export function MuseumView() {
         </div>
       ) : null}
 
-      {detailId ? <DetailSheet id={detailId} onClose={closeDetail} /> : null}
+      {detailId ? <ExhibitDetailSheet id={detailId} onClose={closeDetail} /> : null}
     </div>
   );
 }

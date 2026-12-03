@@ -10,7 +10,8 @@ const MuseumPage = lazy(() =>
 );
 import { SetupPage } from "@/pages/SetupPage";
 import { SettingsPage } from "@/pages/SettingsPage";
-import { ExhibitNewPage, ExhibitsPage } from "@/pages/PlaceholderPages";
+import { ExhibitNewPage } from "@/pages/ExhibitNewPage";
+import { ExhibitsPage } from "@/pages/ExhibitsPage";
 import { buttonClass, Card } from "@/components/common/ui";
 
 function RootLayout() {

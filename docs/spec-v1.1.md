@@ -387,6 +387,8 @@ media/{asset_id}/thumb.webp
 - `object_key` はサーバー生成のみ：`m/{museum_id}/{asset_id}/original.webp`、`m/{museum_id}/{asset_id}/thumb.webp`。クライアント指定は受け付けない。
 - 未完了アップロードは24時間後に Cron で削除する。
 
+> **実装追記（2026-12-03）**：再エンコードはクライアント（Canvas → WebP）で行う。Workers 上の WASM 画像コーデックは実行時間・メモリ・デプロイの面で不安定なため。サーバーはマジックバイト検証・形式 allowlist・容量上限・キー採番・所有者検証を担い、WebP 以外の画像は受け付けない。経緯は `docs/decisions/0001-media-pipeline.md` を参照。
+
 ### 6-10. アカウント削除
 
 - `DELETE /api/account` は5分以内の再認証と `{"confirm":"DELETE"}` を必須とする。

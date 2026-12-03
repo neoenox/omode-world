@@ -52,3 +52,18 @@ export type ChildUpdateInput = z.infer<typeof childUpdateSchema>;
 export type MuseumUpdateInput = z.infer<typeof museumUpdateSchema>;
 export type ExhibitCreateInput = z.infer<typeof exhibitCreateSchema>;
 export type ExhibitUpdateInput = z.infer<typeof exhibitUpdateSchema>;
+export const mediaStartSchema = z.strictObject({
+  mediaType: z.enum(["image", "audio"]),
+  contentType: z.string().min(1).max(80),
+  fileName: z.string().max(200).optional(),
+});
+
+export const mediaCompleteSchema = z.strictObject({
+  uploadId: ulid,
+  width: z.number().int().positive().max(20000).optional(),
+  height: z.number().int().positive().max(20000).optional(),
+  durationMs: z.number().int().nonnegative().max(600_000).optional(),
+});
+
+export type MediaStartInput = z.infer<typeof mediaStartSchema>;
+export type MediaCompleteInput = z.infer<typeof mediaCompleteSchema>;
