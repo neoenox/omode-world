@@ -36,6 +36,8 @@ export interface ExhibitDetail extends SceneExhibit {
   childId: string | null;
   audioUrl: string | null;
   sourceUrl: string | null;
+  videoUrl: string | null;
+  videoMode: "none" | "cloud" | "local";
   description: string | null;
   childComment: string | null;
   parentComment: string | null;

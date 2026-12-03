@@ -3,8 +3,10 @@ import { HttpError } from "../lib/http";
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export type MediaKind = "image" | "audio";
+export type MediaType = "image" | "audio" | "video";
 export type ImageFormat = "webp" | "jpeg" | "png";
 export type AudioFormat = "webm" | "mp4" | "mpeg";
 
@@ -88,11 +90,18 @@ export async function readBodyWithLimit(request: Request, limit: number): Promis
   return new Uint8Array(buffer);
 }
 
-export function assertMediaKind(
+const ALLOWED_FORMATS: Record<MediaType, ReadonlyArray<string>> = {
+  image: ["webp", "jpeg", "png"],
+  audio: ["webm", "mp4", "mpeg"],
+  // WebM / MP4 は音声にも動画にも使われるため、コンテナで許可する
+  video: ["webm", "mp4"],
+};
+
+export function assertMediaForType(
   detected: { kind: MediaKind; format: ImageFormat | AudioFormat } | null,
-  expected: MediaKind,
+  expected: MediaType,
 ): { kind: MediaKind; format: ImageFormat | AudioFormat } {
-  if (!detected || detected.kind !== expected) {
+  if (!detected || !ALLOWED_FORMATS[expected].includes(detected.format)) {
     throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE", "対応していないファイル形式です");
   }
   return detected;

@@ -5,6 +5,7 @@ import { api } from "@/services/api/client";
 import type { WorldSummary } from "@shared/types/world";
 import { buttonClass, Card, PageHeader, Spinner } from "@/components/common/ui";
 import { useDeviceProfile } from "@/hooks/useDeviceProfile";
+import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 import { OBJECT_LABELS, type ObjectType } from "@shared/domain/world";
 
 const WorldPreview = lazy(() =>
@@ -21,6 +22,7 @@ export function HomePage() {
   const worldChanges = state?.worldChanges ?? [];
   const [dismissed, setDismissed] = useState(false);
   const [changesDismissed, setChangesDismissed] = useState(false);
+  const [selectedMemory, setSelectedMemory] = useState<string | null>(null);
 
   const worldQuery = useQuery({
     queryKey: ["world"],
@@ -200,7 +202,13 @@ export function HomePage() {
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {world.recentMemories.map((memory) => (
-              <Card key={memory.id} className="overflow-hidden">
+              <button
+                key={memory.id}
+                type="button"
+                onClick={() => setSelectedMemory(memory.id)}
+                className="text-left"
+              >
+              <Card className="h-full overflow-hidden transition hover:border-ink-faint">
                 <div className="aspect-[4/3] bg-clay-soft">
                   {memory.thumbUrl ? (
                     <img src={memory.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
@@ -215,10 +223,15 @@ export function HomePage() {
                   <p className="mt-1 text-xs text-ink-faint">{memory.eventDate}</p>
                 </div>
               </Card>
+              </button>
             ))}
           </div>
         )}
       </section>
+
+      {selectedMemory ? (
+        <ExhibitDetailSheet id={selectedMemory} onClose={() => setSelectedMemory(null)} />
+      ) : null}
 
       {unlocked.length > 0 && !dismissed ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-5 backdrop-blur-sm">

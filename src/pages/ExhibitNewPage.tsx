@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, postJson } from "@/services/api/client";
-import { uploadImage } from "@/services/media";
+import { uploadImage, uploadVideo, MAX_VIDEO_BYTES } from "@/services/media";
+import { saveLocalVideo } from "@/services/localVideos";
 import { ulid } from "@shared/domain/ids";
 import { toDateString } from "@shared/domain/age";
 import type { Category, Child, ExhibitSummary } from "@shared/types/api";
@@ -41,6 +42,9 @@ export function ExhibitNewPage() {
   const [showMore, setShowMore] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState<boolean | null>(null);
   const [audio, setAudio] = useState<AudioClip | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [cloudVideo, setCloudVideo] = useState(false);
   const [draft, setDraft] = useState<ExhibitDraft>(() => ({
     title: "",
     categoryKey: "drawing",
@@ -60,6 +64,16 @@ export function ExhibitNewPage() {
       setKeepOriginal(museum.data.storeOriginals);
     }
   }, [museum.data, keepOriginal]);
+
+  useEffect(() => {
+    if (!videoFile) {
+      setVideoPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(videoFile);
+    setVideoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [videoFile]);
 
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));
@@ -94,6 +108,19 @@ export function ExhibitNewPage() {
         mediaIds.push(uploaded.mediaId);
       }
 
+      let videoMediaId: string | undefined;
+      let videoMode: "none" | "local" = "none";
+
+      if (videoFile) {
+        if (cloudVideo) {
+          setStatus("動画をアップロードしています");
+          const uploaded = await uploadVideo(videoFile);
+          videoMediaId = uploaded.mediaId;
+        } else {
+          videoMode = "local";
+        }
+      }
+
       setStatus("保存しています");
       const created = await postJson<CreateResponse>("/api/exhibits", {
         id: ulid(),
@@ -106,7 +133,13 @@ export function ExhibitNewPage() {
         parentComment: draft.parentComment.trim() || undefined,
         mediaIds,
         audioMediaId: audio?.mediaId ?? undefined,
+        videoMediaId,
+        videoMode,
       });
+
+      if (videoFile && videoMode === "local") {
+        await saveLocalVideo(created.exhibit.id, videoFile).catch(() => undefined);
+      }
 
       await queryClient.invalidateQueries();
       navigate("/", {
@@ -198,6 +231,65 @@ export function ExhibitNewPage() {
             categories={categories.data?.items ?? []}
             children={children.data?.items ?? []}
           />
+        </Card>
+
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-medium">動画（任意）</h2>
+            {videoFile ? (
+              <button
+                type="button"
+                onClick={() => setVideoFile(null)}
+                className="text-xs text-ink-soft underline-offset-4 hover:underline"
+              >
+                削除
+              </button>
+            ) : null}
+          </div>
+
+          {videoPreview ? (
+            <video
+              src={videoPreview}
+              controls
+              playsInline
+              className="w-full rounded-xl border border-line bg-black"
+            />
+          ) : (
+            <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-line bg-paper px-4 py-8 text-sm text-ink-faint transition hover:border-clay hover:text-clay">
+              <input
+                type="file"
+                accept="video/*"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  if (file && file.size > MAX_VIDEO_BYTES) {
+                    setError("動画は50MBまでです。");
+                    setVideoFile(null);
+                  } else {
+                    setVideoFile(file);
+                  }
+                  event.target.value = "";
+                }}
+              />
+              動画を選ぶ（50MBまで）
+            </label>
+          )}
+
+          {videoFile ? (
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={cloudVideo}
+                onChange={(event) => setCloudVideo(event.target.checked)}
+                className="mt-0.5 size-4 accent-[var(--color-clay)]"
+              />
+              <span className="text-xs leading-relaxed text-ink-soft">
+                <span className="font-medium text-ink">この動画をクラウドに保存する</span>
+                <br />
+                オフの場合は、この端末にだけ保存されます。他の端末では見られず、端末を変えると失われます。
+              </span>
+            </label>
+          ) : null}
         </Card>
 
         <button

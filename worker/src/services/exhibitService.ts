@@ -54,7 +54,12 @@ export async function createExhibit(
   const childId = await resolveChildId(env, museumId, input.childId);
   const mediaIds = input.mediaIds ?? [];
   const audioId = input.audioMediaId ?? null;
-  await assertMediaAttachable(env, museumId, [...mediaIds, ...(audioId ? [audioId] : [])]);
+  const videoId = input.videoMediaId ?? null;
+  await assertMediaAttachable(env, museumId, [
+    ...mediaIds,
+    ...(audioId ? [audioId] : []),
+    ...(videoId ? [videoId] : []),
+  ]);
 
   let ageDays: number | null = null;
   if (childId) {
@@ -64,12 +69,13 @@ export async function createExhibit(
   }
 
   const now = nowIso();
+  const videoMode = videoId ? "cloud" : input.videoMode === "local" ? "local" : "none";
   const statements = [
     env.DB.prepare(
       `INSERT INTO exhibits
          (id, museum_id, child_id, title, category_id, description, child_comment, parent_comment,
-          event_date, age_days, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          event_date, age_days, video_mode, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       input.id,
       museumId,
@@ -81,6 +87,7 @@ export async function createExhibit(
       input.parentComment ?? null,
       input.eventDate,
       ageDays,
+      videoMode,
       now,
       now,
     ),
@@ -98,6 +105,15 @@ export async function createExhibit(
                 SET exhibit_id = ?, role = 'audio_comment', sort_order = 0, updated_at = ?
               WHERE id = ? AND museum_id = ?`,
           ).bind(input.id, now, audioId, museumId),
+        ]
+      : []),
+    ...(videoId
+      ? [
+          env.DB.prepare(
+            `UPDATE media_assets
+                SET exhibit_id = ?, role = 'video', sort_order = 0, updated_at = ?
+              WHERE id = ? AND museum_id = ? AND media_type = 'video'`,
+          ).bind(input.id, now, videoId, museumId),
         ]
       : []),
   ];

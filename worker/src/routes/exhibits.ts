@@ -126,7 +126,12 @@ export function registerExhibitRoutes(router: Router): void {
               (SELECT m.id FROM media_assets m
                 WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
                   AND m.media_type = 'image' AND m.source_object_key IS NOT NULL
-                ORDER BY CASE m.role WHEN 'hero' THEN 0 ELSE 1 END, m.sort_order LIMIT 1) AS source_id
+                ORDER BY CASE m.role WHEN 'hero' THEN 0 ELSE 1 END, m.sort_order LIMIT 1) AS source_id,
+              (SELECT m.id FROM media_assets m
+                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
+                  AND m.media_type = 'video'
+                ORDER BY m.created_at LIMIT 1) AS video_id,
+              e.video_mode AS video_mode
          FROM exhibits e
          JOIN categories c ON c.id = e.category_id
          LEFT JOIN children ch ON ch.id = e.child_id
@@ -158,6 +163,8 @@ export function registerExhibitRoutes(router: Router): void {
         sourceUrl: row.source_id
           ? `/api/media/${String(row.source_id)}/content?variant=source`
           : null,
+        videoUrl: row.video_id ? `/api/media/${String(row.video_id)}/content` : null,
+        videoMode: String(row.video_mode ?? "none"),
         version: row.version,
       },
       { headers: { etag: `"v${row.version}"` } },

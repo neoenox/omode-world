@@ -7,7 +7,8 @@ import { assertWithinQuota } from "../services/quota";
 import {
   MAX_AUDIO_BYTES,
   MAX_IMAGE_BYTES,
-  assertMediaKind,
+  MAX_VIDEO_BYTES,
+  assertMediaForType,
   mimeFor,
   objectKey,
   putObject,
@@ -20,7 +21,7 @@ interface MediaRow {
   museum_id: string;
   object_key: string;
   mime_type: string;
-  media_type: "image" | "audio";
+  media_type: "image" | "audio" | "video";
   status: string;
 }
 
@@ -82,13 +83,22 @@ export function registerMediaRoutes(router: Router): void {
     if (!row) throw new HttpError(404, "NOT_FOUND", "アップロードが見つかりません");
     if (row.status !== "pending") throw new HttpError(409, "CONFLICT", "このアップロードは完了済みです");
 
-    const limit = row.media_type === "image" ? MAX_IMAGE_BYTES : MAX_AUDIO_BYTES;
+    const limit =
+      row.media_type === "image"
+        ? MAX_IMAGE_BYTES
+        : row.media_type === "video"
+          ? MAX_VIDEO_BYTES
+          : MAX_AUDIO_BYTES;
     const bytes = await readBodyWithLimit(ctx.request, limit);
 
     // pending 行が 1 バイトとして数えられているので差し引く
     await assertWithinQuota(ctx.env, museumId, { bytes: Math.max(bytes.byteLength - 1, 0) });
-    const detected = assertMediaKind(sniffMedia(bytes), row.media_type);
-    const mime = mimeFor(detected.format);
+    const detected = assertMediaForType(sniffMedia(bytes), row.media_type);
+    // WebM/MP4 は音声にも動画にも使われるため、記録の種別に合わせて MIME を決める
+    const mime =
+      row.media_type === "video" && (detected.format === "webm" || detected.format === "mp4")
+        ? `video/${detected.format}`
+        : mimeFor(detected.format);
 
     if (variant !== "original" && detected.kind !== "image") {
       throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE", "画像のみアップロードできます");

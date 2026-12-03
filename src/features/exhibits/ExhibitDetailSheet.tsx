@@ -2,8 +2,50 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api/client";
+import { loadLocalVideo, deleteLocalVideo } from "@/services/localVideos";
 import type { ExhibitDetail } from "@shared/types/api";
 import { buttonClass, Spinner } from "@/components/common/ui";
+
+function LocalVideo({ memoryId }: { memoryId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    loadLocalVideo(memoryId)
+      .then((blob) => {
+        if (cancelled) return;
+        if (!blob) {
+          setMissing(true);
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      })
+      .catch(() => setMissing(true));
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [memoryId]);
+
+  if (missing) {
+    return (
+      <p className="mt-4 rounded-lg bg-clay-soft px-4 py-3 text-xs leading-relaxed text-ink-soft">
+        この動画は登録した端末にのみ保存されています。この端末では見つかりませんでした。
+      </p>
+    );
+  }
+
+  if (!url) {
+    return <p className="mt-4 text-xs text-ink-faint">端末の動画を読み込んでいます…</p>;
+  }
+
+  return <video src={url} controls playsInline className="mt-4 w-full rounded-xl bg-black" />;
+}
 
 interface ExhibitDetailSheetProps {
   id: string;
@@ -30,6 +72,7 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
       });
     },
     onSuccess: async () => {
+      await deleteLocalVideo(id).catch(() => undefined);
       await queryClient.invalidateQueries();
       onDeleted?.();
       onClose();
@@ -88,6 +131,18 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
               >
                 元の写真をダウンロード
               </a>
+            ) : null}
+
+            {query.data.videoUrl ? (
+              <video
+                src={query.data.videoUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="mt-4 w-full rounded-xl bg-black"
+              />
+            ) : query.data.videoMode === "local" ? (
+              <LocalVideo memoryId={id} />
             ) : null}
 
             {query.data.audioUrl ? (

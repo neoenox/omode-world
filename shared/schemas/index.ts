@@ -42,10 +42,12 @@ export const exhibitCreateSchema = z.strictObject({
   parentComment: z.string().max(4000).nullish(),
   mediaIds: z.array(ulid).max(4).optional(),
   audioMediaId: ulid.nullish(),
+  videoMediaId: ulid.nullish(),
+  videoMode: z.enum(["none", "cloud", "local"]).optional(),
 });
 
 export const exhibitUpdateSchema = exhibitCreateSchema
-  .omit({ id: true, mediaIds: true })
+  .omit({ id: true, mediaIds: true, audioMediaId: true, videoMediaId: true, videoMode: true })
   .partial()
   .strict();
 
@@ -55,7 +57,7 @@ export type MuseumUpdateInput = z.infer<typeof museumUpdateSchema>;
 export type ExhibitCreateInput = z.infer<typeof exhibitCreateSchema>;
 export type ExhibitUpdateInput = z.infer<typeof exhibitUpdateSchema>;
 export const mediaStartSchema = z.strictObject({
-  mediaType: z.enum(["image", "audio"]),
+  mediaType: z.enum(["image", "audio", "video"]),
   contentType: z.string().min(1).max(80),
   fileName: z.string().max(200).optional(),
 });
