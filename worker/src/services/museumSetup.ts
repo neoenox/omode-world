@@ -40,7 +40,7 @@ const ROOM_SPECS: readonly RoomSpec[] = [
     slotPrefix: "ent",
     displayType: "text",
     y: 1.7,
-    walls: [1, 0, 0, 0],
+    walls: [0, 0, 1, 0],
   },
   {
     roomType: "room_gallery_small",

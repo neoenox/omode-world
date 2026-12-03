@@ -2,7 +2,12 @@ import { createBrowserRouter, Link, Outlet } from "react-router";
 import { RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/pages/LoginPage";
 import { MuseumTopPage } from "@/pages/MuseumTopPage";
-import { MuseumPage } from "@/pages/MuseumPage";
+import { lazy, Suspense } from "react";
+import { Spinner } from "@/components/common/ui";
+
+const MuseumPage = lazy(() =>
+  import("@/pages/MuseumPage").then((module) => ({ default: module.MuseumPage })),
+);
 import { SetupPage } from "@/pages/SetupPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { ExhibitNewPage, ExhibitsPage } from "@/pages/PlaceholderPages";
@@ -47,7 +52,15 @@ export const router = createBrowserRouter([
         path: "museum",
         element: (
           <RequireAuth>
-            <MuseumPage />
+            <Suspense
+              fallback={
+                <div className="grid h-dvh place-items-center bg-[#151210] text-paper">
+                  <Spinner label="3Dを読み込んでいます" />
+                </div>
+              }
+            >
+              <MuseumPage />
+            </Suspense>
           </RequireAuth>
         ),
       },

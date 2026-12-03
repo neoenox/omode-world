@@ -1,0 +1,252 @@
+import { useEffect, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import type { WallBox } from "../museumLayout";
+import { useExplorationStore } from "@/stores/explorationStore";
+
+const EYE_HEIGHT = 1.65;
+const PLAYER_RADIUS = 0.34;
+const WALK_SPEED = 3.1;
+const RUN_SPEED = 5.0;
+const INTERACT_DISTANCE = 2.9;
+
+export interface Interactable {
+  id: string;
+  title: string;
+  x: number;
+  z: number;
+}
+
+interface PlayerControlsProps {
+  colliders: WallBox[];
+  interactables: Interactable[];
+}
+
+function blocked(x: number, z: number, colliders: WallBox[]): boolean {
+  for (const box of colliders) {
+    const halfW = box.width / 2 + PLAYER_RADIUS;
+    const halfD = box.depth / 2 + PLAYER_RADIUS;
+    if (Math.abs(x - box.x) < halfW && Math.abs(z - box.z) < halfD) return true;
+  }
+  return false;
+}
+
+/** 線分と AABB の交差（壁越しの注視を防ぐ）。 */
+function segmentBlocked(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  colliders: WallBox[],
+): boolean {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+
+  for (const box of colliders) {
+    const minX = box.x - box.width / 2;
+    const maxX = box.x + box.width / 2;
+    const minZ = box.z - box.depth / 2;
+    const maxZ = box.z + box.depth / 2;
+
+    let tMin = 0;
+    let tMax = 1;
+    let hit = true;
+
+    for (const [origin, direction, low, high] of [
+      [x0, dx, minX, maxX],
+      [z0, dz, minZ, maxZ],
+    ] as const) {
+      if (Math.abs(direction) < 1e-8) {
+        if (origin < low || origin > high) {
+          hit = false;
+          break;
+        }
+        continue;
+      }
+      let t1 = (low - origin) / direction;
+      let t2 = (high - origin) / direction;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) {
+        hit = false;
+        break;
+      }
+    }
+
+    if (hit) return true;
+  }
+
+  return false;
+}
+
+export function PlayerControls({ colliders, interactables }: PlayerControlsProps) {
+  const { camera, gl } = useThree();
+  const setFocused = useExplorationStore((state) => state.setFocused);
+  const openDetail = useExplorationStore((state) => state.openDetail);
+  const setLocked = useExplorationStore((state) => state.setLocked);
+
+  const yaw = useRef(0);
+  const pitch = useRef(0);
+  const keys = useRef(new Set<string>());
+  const velocity = useRef(new THREE.Vector3());
+  const position = useRef(new THREE.Vector3(0, EYE_HEIGHT, 2.6));
+  const focusRef = useRef<string | null>(null);
+  const focusTimer = useRef(0);
+  const frameCount = useRef(0);
+
+  // 開発時の動作確認用（本番ビルドには含まれない）
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const target = window as unknown as Record<string, unknown>;
+    target.__museumDebug = {
+      position: () => position.current.toArray(),
+      keys: () => [...keys.current],
+      frames: () => frameCount.current,
+      locked: () => document.pointerLockElement === gl.domElement,
+      teleport: (x: number, z: number) => {
+        position.current.set(x, EYE_HEIGHT, z);
+        velocity.current.set(0, 0, 0);
+      },
+      look: (nextYaw: number, nextPitch: number) => {
+        yaw.current = nextYaw;
+        pitch.current = nextPitch;
+      },
+    };
+    return () => {
+      delete target.__museumDebug;
+    };
+  }, [gl]);
+
+  useEffect(() => {
+    camera.rotation.order = "YXZ";
+    camera.position.copy(position.current);
+    camera.rotation.set(0, 0, 0);
+  }, [camera]);
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      keys.current.add(event.code);
+      if (event.code === "KeyE" && focusRef.current) {
+        openDetail(focusRef.current);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      keys.current.delete(event.code);
+    };
+    const onMouseMove = (event: MouseEvent) => {
+      if (document.pointerLockElement !== canvas) return;
+      yaw.current -= event.movementX * 0.0022;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.0022, -1.15, 1.15);
+    };
+    const onClick = () => {
+      if (document.pointerLockElement !== canvas) {
+        void canvas.requestPointerLock();
+      }
+    };
+    const onLockChange = () => {
+      const locked = document.pointerLockElement === canvas;
+      setLocked(locked);
+      if (!locked) keys.current.clear();
+    };
+    const onBlur = () => keys.current.clear();
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("pointerlockchange", onLockChange);
+    canvas.addEventListener("click", onClick);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      canvas.removeEventListener("click", onClick);
+      setLocked(false);
+      setFocused(null);
+    };
+  }, [camera, gl, openDetail, setFocused, setLocked]);
+
+  useFrame((_, delta) => {
+    frameCount.current += 1;
+    const dt = Math.min(delta, 0.05);
+    const pressed = keys.current;
+
+    let forward = 0;
+    let strafe = 0;
+    if (pressed.has("KeyW") || pressed.has("ArrowUp")) forward += 1;
+    if (pressed.has("KeyS") || pressed.has("ArrowDown")) forward -= 1;
+    if (pressed.has("KeyD") || pressed.has("ArrowRight")) strafe += 1;
+    if (pressed.has("KeyA") || pressed.has("ArrowLeft")) strafe -= 1;
+
+    const sin = Math.sin(yaw.current);
+    const cos = Math.cos(yaw.current);
+    const direction = new THREE.Vector3(
+      -sin * forward + cos * strafe,
+      0,
+      -cos * forward - sin * strafe,
+    );
+
+    const speed = pressed.has("ShiftLeft") || pressed.has("ShiftRight") ? RUN_SPEED : WALK_SPEED;
+    if (direction.lengthSq() > 0) direction.normalize().multiplyScalar(speed);
+
+    const smoothing = 1 - Math.exp(-12 * dt);
+    velocity.current.x += (direction.x - velocity.current.x) * smoothing;
+    velocity.current.z += (direction.z - velocity.current.z) * smoothing;
+
+    const nextX = position.current.x + velocity.current.x * dt;
+    if (!blocked(nextX, position.current.z, colliders)) {
+      position.current.x = nextX;
+    } else {
+      velocity.current.x = 0;
+    }
+
+    const nextZ = position.current.z + velocity.current.z * dt;
+    if (!blocked(position.current.x, nextZ, colliders)) {
+      position.current.z = nextZ;
+    } else {
+      velocity.current.z = 0;
+    }
+
+    camera.position.set(position.current.x, EYE_HEIGHT, position.current.z);
+    camera.rotation.set(pitch.current, yaw.current, 0);
+
+    focusTimer.current += dt;
+    if (focusTimer.current < 0.1) return;
+    focusTimer.current = 0;
+
+    let bestId: string | null = null;
+    let bestDistance = INTERACT_DISTANCE;
+
+    for (const item of interactables) {
+      const dx = item.x - position.current.x;
+      const dz = item.z - position.current.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > bestDistance) continue;
+
+      if (distance > 0.001) {
+        const facing = (dx * -sin + dz * -cos) / distance;
+        if (facing < 0.45) continue;
+      }
+
+      if (segmentBlocked(position.current.x, position.current.z, item.x, item.z, colliders)) {
+        continue;
+      }
+
+      bestId = item.id;
+      bestDistance = distance;
+    }
+
+    if (bestId !== focusRef.current) {
+      focusRef.current = bestId;
+      setFocused(bestId);
+    }
+  });
+
+  return null;
+}

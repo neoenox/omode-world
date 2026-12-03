@@ -78,3 +78,11 @@ export interface AuthMeResponse {
   user: User | null;
   museum: MuseumSummary | null;
 }
+export type {
+  DisplayType,
+  ExhibitDetail,
+  MuseumScene,
+  SceneExhibit,
+  SceneRoom,
+  SceneSlot,
+} from "./scene";

@@ -11,6 +11,8 @@ import { registerRoomRoutes } from "./routes/rooms";
 import { registerUnlockRoutes } from "./routes/unlocks";
 import { registerExhibitRoutes } from "./routes/exhibits";
 import { registerMediaRoutes } from "./routes/media";
+import { registerSceneRoutes } from "./routes/scene";
+import { registerDevRoutes } from "./routes/dev";
 import { ZodError } from "zod";
 
 const router = new Router();
@@ -24,6 +26,8 @@ registerRoomRoutes(router);
 registerUnlockRoutes(router);
 registerExhibitRoutes(router);
 registerMediaRoutes(router);
+registerSceneRoutes(router);
+registerDevRoutes(router);
 
 function assertSameOrigin(request: Request, env: Env): void {
   if (request.method === "GET" || request.method === "HEAD") return;
