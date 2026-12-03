@@ -16,7 +16,7 @@
     "db:migrate:local": "wrangler d1 migrations apply museum-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply museum-db --remote",
     "db:reset:local": "wrangler d1 migrations apply museum-db --local",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -46,5 +46,6 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
     "wrangler": "^4.170.0"
-  }
+  },
+  "license": "MIT"
 }

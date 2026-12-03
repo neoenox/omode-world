@@ -1,5 +1,7 @@
 # 親子で育てる仮想世界
 
+[![CI](https://github.com/neoenox/omode-world/actions/workflows/ci.yml/badge.svg)](https://github.com/neoenox/omode-world/actions/workflows/ci.yml)
+
 家族の記録（絵・工作・写真・音声・発見・言葉）を追加すると、3Dの世界に家・植物・展示物が増え、
 少しずつ広がっていく家族向けWebアプリ。
 
@@ -141,3 +143,11 @@ UI・カテゴリ・世界のオブジェクトからは外しています）。
 - `POST /api/auth/dev-login` — Google 設定なしでログインする
 
 デバッグ用に `window.__museumDebug`（位置・キー・フレーム数・テレポート）を開発ビルドでのみ公開している。
+
+## ライセンス
+
+MIT License（[`LICENSE`](LICENSE)）。個人利用・改変・再配布・商用利用が可能です。
+再配布時は著作権表示とライセンス文を残してください。
+
+> 有料販売を前提に、他者によるクローズドなホスティングを制限したい場合は
+> AGPL-3.0 や PolyForm Noncommercial への変更を検討してください。
