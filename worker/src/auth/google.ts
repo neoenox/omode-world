@@ -1,7 +1,18 @@
 import type { Env } from "../types";
 import { base64UrlEncode, parseCookies, randomToken } from "../lib/crypto";
 
+/** PKCE の code_challenge = BASE64URL(SHA256(verifier)) */
+export async function pkceChallenge(verifier: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return base64UrlEncode(new Uint8Array(digest));
+}
+
 export const OAUTH_STATE_COOKIE = "__Host-oauth_state";
+export const OAUTH_STATE_COOKIE_DEV = "oauth_state";
+
+export function stateCookieName(request: Request): string {
+  return new URL(request.url).protocol === "https:" ? OAUTH_STATE_COOKIE : OAUTH_STATE_COOKIE_DEV;
+}
 
 export interface OAuthStatePayload {
   state: string;
@@ -13,7 +24,8 @@ export function redirectUri(env: Env): string {
   return `${env.APP_ORIGIN}/api/auth/callback`;
 }
 
-export function buildAuthorizationUrl(env: Env, payload: OAuthStatePayload): string {
+export async function buildAuthorizationUrl(env: Env, payload: OAuthStatePayload): Promise<string> {
+  const challenge = await pkceChallenge(payload.verifier);
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", env.GOOGLE_CLIENT_ID ?? "");
   url.searchParams.set("redirect_uri", redirectUri(env));
@@ -21,7 +33,7 @@ export function buildAuthorizationUrl(env: Env, payload: OAuthStatePayload): str
   url.searchParams.set("scope", "openid email profile");
   url.searchParams.set("state", payload.state);
   url.searchParams.set("nonce", payload.nonce);
-  url.searchParams.set("code_challenge", "S256");
+  url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("prompt", "select_account");
   return url.toString();
@@ -36,7 +48,8 @@ export function encodeStateCookie(payload: OAuthStatePayload): string {
 }
 
 export function readStateCookie(request: Request): OAuthStatePayload | null {
-  const raw = parseCookies(request.headers.get("cookie"))[OAUTH_STATE_COOKIE];
+  const cookies = parseCookies(request.headers.get("cookie"));
+  const raw = cookies[stateCookieName(request)] ?? cookies[OAUTH_STATE_COOKIE] ?? cookies[OAUTH_STATE_COOKIE_DEV];
   if (!raw) return null;
   try {
     const binary = atob(raw.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(raw.length / 4) * 4, "="));
@@ -50,12 +63,14 @@ export function readStateCookie(request: Request): OAuthStatePayload | null {
   }
 }
 
-export function stateCookie(value: string, maxAgeSeconds = 600): string {
-  return `${OAUTH_STATE_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSeconds}`;
+export function stateCookie(request: Request, value: string, maxAgeSeconds = 600): string {
+  const secure = new URL(request.url).protocol === "https:" ? "Secure; " : "";
+  return `${stateCookieName(request)}=${value}; Path=/; HttpOnly; ${secure}SameSite=Lax; Max-Age=${maxAgeSeconds}`;
 }
 
-export function clearedStateCookie(): string {
-  return `${OAUTH_STATE_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+export function clearedStateCookie(request: Request): string {
+  const secure = new URL(request.url).protocol === "https:" ? "Secure; " : "";
+  return `${stateCookieName(request)}=; Path=/; HttpOnly; ${secure}SameSite=Lax; Max-Age=0`;
 }
 
 export interface GoogleProfile {

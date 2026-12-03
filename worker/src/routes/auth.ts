@@ -63,7 +63,7 @@ export function registerAuthRoutes(router: Router): void {
     });
   });
 
-  router.get("/api/auth/login", (ctx) => {
+  router.get("/api/auth/login", async (ctx) => {
     if (!ctx.env.GOOGLE_CLIENT_ID || !ctx.env.GOOGLE_CLIENT_SECRET) {
       throw new HttpError(
         501,
@@ -74,8 +74,8 @@ export function registerAuthRoutes(router: Router): void {
 
     const payload = newStatePayload();
     const headers = new Headers();
-    headers.set("location", buildAuthorizationUrl(ctx.env, payload));
-    headers.set("set-cookie", stateCookie(encodeStateCookie(payload)));
+    headers.set("location", await buildAuthorizationUrl(ctx.env, payload));
+    headers.set("set-cookie", stateCookie(ctx.request, encodeStateCookie(payload)));
     return new Response(null, { status: 302, headers });
   });
 
@@ -88,7 +88,7 @@ export function registerAuthRoutes(router: Router): void {
     if (!code || !state || !stored || stored.state !== state) {
       const headers = new Headers();
       headers.set("location", "/login?error=state");
-      headers.set("set-cookie", clearedStateCookie());
+      headers.set("set-cookie", clearedStateCookie(ctx.request));
       return new Response(null, { status: 302, headers });
     }
 
@@ -123,7 +123,7 @@ export function registerAuthRoutes(router: Router): void {
     const headers = new Headers();
     headers.set("location", "/");
     headers.append("set-cookie", cookie);
-    headers.append("set-cookie", clearedStateCookie());
+    headers.append("set-cookie", clearedStateCookie(ctx.request));
     return new Response(null, { status: 302, headers });
   });
 

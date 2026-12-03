@@ -8,6 +8,7 @@ import { buttonClass, Card, ErrorNote } from "@/components/common/ui";
 interface HealthResponse {
   ok: boolean;
   environment: string;
+  oauthConfigured?: boolean;
 }
 
 export function LoginPage() {
@@ -27,6 +28,7 @@ export function LoginPage() {
   }
 
   const devLoginEnabled = health.data?.environment === "development";
+  const oauthConfigured = health.data?.oauthConfigured ?? false;
 
   async function handleDevLogin() {
     setPending(true);
@@ -59,9 +61,19 @@ export function LoginPage() {
         </p>
 
         <Card className="mt-8 p-6">
-          <a href="/api/auth/login" className={`${buttonClass("primary")} w-full`}>
-            Google でログイン
-          </a>
+          {oauthConfigured ? (
+            <a href="/api/auth/login" className={`${buttonClass("primary")} w-full`}>
+              Google でログイン
+            </a>
+          ) : (
+            <div className="rounded-lg border border-line bg-paper px-4 py-3 text-xs leading-relaxed text-ink-soft">
+              Google ログインは未設定です。`.dev.vars` に
+              <code className="mx-1 rounded bg-clay-soft px-1">GOOGLE_CLIENT_ID</code>
+              と
+              <code className="mx-1 rounded bg-clay-soft px-1">GOOGLE_CLIENT_SECRET</code>
+              を設定してください（手順は docs/setup-oauth.md）。
+            </div>
+          )}
 
           {devLoginEnabled ? (
             <div className="mt-4 border-t border-line pt-4">

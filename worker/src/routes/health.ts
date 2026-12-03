@@ -6,6 +6,7 @@ export function registerHealthRoutes(router: Router): void {
     json({
       ok: true,
       environment: ctx.env.ENVIRONMENT,
+      oauthConfigured: Boolean(ctx.env.GOOGLE_CLIENT_ID && ctx.env.GOOGLE_CLIENT_SECRET),
       time: new Date().toISOString(),
     }),
   );
