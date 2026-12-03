@@ -127,10 +127,11 @@ docs/         仕様書・レビュー・運用手順
 
 写真は端末側で WebP へ再エンコードするため、EXIF（GPS・撮影日時）は保存されません。
 長辺 2048px の表示用と 512px のサムネイルを R2 に置き、原本は設定で残すか選べます。
+R2 は非公開で、配信は所有者認証つきの Worker 経由です。詳細は
+[`docs/decisions/0001-media-pipeline.md`](docs/decisions/0001-media-pipeline.md)。
 
-動画は変換せず、**記録ごとに「クラウドに保存する」を選んだものだけ**を R2 に保存します
-（既定はオフ＝端末の IndexedDB のみ、50MBまで）。R2 は非公開で、配信は所有者認証つきの
-Worker 経由（Range 対応）です。詳細は [`docs/decisions/0001-media-pipeline.md`](docs/decisions/0001-media-pipeline.md)。
+動画は現時点では取り下げています（テーブル定義とサーバー側の受け口だけ将来用に残し、
+UI・カテゴリ・世界のオブジェクトからは外しています）。
 
 ### 開発用エンドポイント
 

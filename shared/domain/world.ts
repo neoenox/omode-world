@@ -11,7 +11,6 @@ export const WORLD_AREAS: readonly WorldAreaDef[] = [
   { key: "art_town", name: "アートタウン", order: 2, description: "絵と工作が並ぶ通り" },
   { key: "memory_forest", name: "思い出の森", order: 3, description: "写真が実る木々" },
   { key: "discovery_isle", name: "発見の島", order: 4, description: "自然の記録が集まる島" },
-  { key: "theater", name: "シアター", order: 5, description: "家族の動画を上映する場所" },
 ] as const;
 
 export type ObjectType =
@@ -20,8 +19,7 @@ export type ObjectType =
   | "plant"
   | "flower"
   | "photo_ornament"
-  | "signpost"
-  | "video_screen";
+  | "signpost";
 
 export interface WorldAnchor {
   key: string;
@@ -109,10 +107,6 @@ export const WORLD_ANCHORS: readonly WorldAnchor[] = [
     [7.0, 2.5, -0.6],
     [7.2, 3.3, 1.6],
   ]),
-  ...anchorsOf("garden_screen", "garden", "video_screen", [
-    [4.8, 0, 6.4],
-    [4.8, 0, 9.2],
-  ]),
   ...anchorsOf("path_sign", "garden", "signpost", [
     [-3.4, 0, 4.6],
     [-3.4, 0, 7.8],
@@ -128,7 +122,6 @@ export const OBJECT_LABELS: Record<ObjectType, string> = {
   flower: "花",
   photo_ornament: "思い出の飾り",
   signpost: "道しるべ",
-  video_screen: "映像",
 };
 
 export interface ObjectRule {
@@ -146,7 +139,6 @@ export const OBJECT_RULES: Record<string, readonly ObjectRule[]> = {
   ],
   memory: [{ objectType: "photo_ornament", areaKey: "garden" }],
   words: [{ objectType: "signpost", areaKey: "garden" }],
-  video: [{ objectType: "video_screen", areaKey: "garden" }],
 };
 
 export function objectRulesFor(categoryKey: string): readonly ObjectRule[] {
@@ -214,7 +206,5 @@ export function fallbackPosition(objectType: ObjectType, overflowIndex: number):
       return { x: 6.2 + (column % 4) * 0.55, y: 2.2 + row * 0.35, z: -0.2 + Math.floor(column / 4) * 0.7, rotY: 0 };
     case "signpost":
       return { x: -2.4 + column * 0.9, y: 0, z: 9.6 + row * 1.2, rotY: 0 };
-    case "video_screen":
-      return { x: 3.2 + column * 1.9, y: 0, z: 11.4 + row * 1.6, rotY: 0 };
   }
 }

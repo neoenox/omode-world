@@ -288,37 +288,6 @@ function WorldObjectView({
         </group>
       );
 
-    case "video_screen":
-      return (
-        <group position={position} rotation={[0, object.rotY, 0]}>
-          <mesh position={[0, 0.65, 0]} castShadow>
-            <boxGeometry args={[0.22, 1.3, 0.22]} />
-            <meshStandardMaterial color="#4d3a2a" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 1.62, 0]} castShadow>
-            <boxGeometry args={[1.7, 1.0, 0.12]} />
-            <meshStandardMaterial color="#241f1b" roughness={0.5} />
-          </mesh>
-          <mesh position={[0, 1.62, 0.07]}>
-            <planeGeometry args={[1.56, 0.86]} />
-            <meshStandardMaterial color="#3a4a5a" roughness={0.35} metalness={0.2} />
-          </mesh>
-          <group position={[0, 1.62, 0.08]} scale={0.5}>
-            <Suspense fallback={null}>
-              <LabelArtwork
-                title={memory?.title ?? "動画"}
-                category="動画"
-                date={memory?.eventDate ?? ""}
-              />
-            </Suspense>
-          </group>
-          <mesh position={[0, 1.3, 0.5]} onPointerDown={handle}>
-            <boxGeometry args={[1.8, 1.6, 0.5]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
-        </group>
-      );
-
     case "signpost":
       return (
         <group position={position} rotation={[0, object.rotY, 0]}>
