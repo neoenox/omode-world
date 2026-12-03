@@ -1,27 +1,37 @@
 import { Suspense } from "react";
 import type { WorldObject, WorldSummary } from "@shared/types/world";
 import { LabelArtwork, ImageArtwork } from "../exhibits/ExhibitFrame";
-import { WORLD_LAYOUT } from "./worldLayout";
+import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
 
 interface WorldSceneProps {
   world: WorldSummary;
+  areaKey?: string;
   interactive?: boolean;
   focusedId?: string | null;
   onSelect?: (memoryId: string) => void;
 }
 
+const AREA_FLOOR: Record<string, string> = {
+  home: "#7d9b62",
+  garden: "#7d9b62",
+  art_town: "#cfc3ad",
+  memory_forest: "#5f7f4e",
+  discovery_isle: "#d9c79c",
+};
+
 const GRASS = "#7d9b62";
 const PATH = "#cdbfa6";
 
-function Ground() {
+function Ground({ areaKey }: { areaKey: string }) {
+  const size = AREA_LAYOUT[areaKey]?.ground ?? WORLD_LAYOUT.ground;
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[WORLD_LAYOUT.ground, WORLD_LAYOUT.ground]} />
-        <meshStandardMaterial color={GRASS} roughness={1} />
+        <planeGeometry args={[size, size]} />
+        <meshStandardMaterial color={AREA_FLOOR[areaKey] ?? GRASS} roughness={1} />
       </mesh>
 
-      {/* 小道 */}
+      {areaKey === "home" ? (
       <mesh
         rotation-x={-Math.PI / 2}
         position={[0, 0.012, (WORLD_LAYOUT.path.from + WORLD_LAYOUT.path.to) / 2]}
@@ -31,9 +41,10 @@ function Ground() {
         />
         <meshStandardMaterial color={PATH} roughness={1} />
       </mesh>
+      ) : null}
 
       {/* 草むら */}
-      {Array.from({ length: 46 }, (_, index) => {
+      {areaKey === "home" || areaKey === "garden" ? Array.from({ length: 46 }, (_, index) => {
         const angle = index * 2.399;
         const radius = 6 + (index % 12) * 1.6;
         const x = Math.cos(angle) * radius;
@@ -45,7 +56,7 @@ function Ground() {
             <meshStandardMaterial color="#6c8a52" roughness={1} />
           </mesh>
         );
-      })}
+      }) : null}
     </>
   );
 }
@@ -99,6 +110,104 @@ export function Tree() {
         <mesh key={index} position={[x, y, z]} castShadow>
           <sphereGeometry args={[radius, 14, 12]} />
           <meshStandardMaterial color={index % 2 === 0 ? "#4f7a42" : "#5f8c4c"} roughness={0.95} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function ArtTown() {
+  return (
+    <group>
+      {[
+        { x: 0, z: -6.3, width: 17, depth: 0.5, rotY: 0 },
+        { x: -8.5, z: -1, width: 0.5, depth: 11, rotY: 0 },
+        { x: 8.5, z: -1, width: 0.5, depth: 11, rotY: 0 },
+      ].map((wall, index) => (
+        <mesh key={index} position={[wall.x, 2, wall.z]} castShadow receiveShadow>
+          <boxGeometry args={[wall.width, 4, wall.depth]} />
+          <meshStandardMaterial color="#efe7da" roughness={0.95} />
+        </mesh>
+      ))}
+      {[
+        [-6.5, 6.5],
+        [6.5, 6.5],
+        [-6.5, 2.5],
+        [6.5, 2.5],
+      ].map(([x, z], index) => (
+        <group key={index} position={[x, 0, z]}>
+          <mesh position={[0, 1.4, 0]}>
+            <cylinderGeometry args={[0.1, 0.14, 2.8, 6]} />
+            <meshStandardMaterial color="#4d3a2a" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 2.9, 0]}>
+            <sphereGeometry args={[0.22, 8, 6]} />
+            <meshStandardMaterial color="#ffe6b0" emissive="#ffd28a" emissiveIntensity={0.6} />
+          </mesh>
+        </group>
+      ))}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.011, 4]}>
+        <planeGeometry args={[6, 20]} />
+        <meshStandardMaterial color="#ded2bb" roughness={1} />
+      </mesh>
+    </group>
+  );
+}
+
+function ForestTree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
+  return (
+    <group position={[x, 0, z]} scale={scale}>
+      <mesh position={[0, 1.6, 0]} castShadow>
+        <cylinderGeometry args={[0.3, 0.42, 3.2, 8]} />
+        <meshStandardMaterial color="#6b4f37" roughness={0.95} />
+      </mesh>
+      {[
+        [0, 3.6, 0, 1.7],
+        [-1.0, 3.2, 0.5, 1.15],
+        [0.9, 3.3, -0.4, 1.2],
+        [0.1, 4.2, 0.2, 1.0],
+      ].map(([sx, sy, sz, radius], index) => (
+        <mesh key={index} position={[sx, sy, sz]} castShadow>
+          <sphereGeometry args={[radius, 14, 12]} />
+          <meshStandardMaterial color={index % 2 === 0 ? "#4a7340" : "#587f49"} roughness={0.95} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function MemoryForest() {
+  return (
+    <group>
+      <ForestTree x={-4} z={0} scale={1.05} />
+      <ForestTree x={0} z={-1} scale={1.15} />
+      <ForestTree x={4} z={0} scale={1.0} />
+      <ForestTree x={-7} z={-4} scale={0.8} />
+      <ForestTree x={7} z={-4} scale={0.85} />
+    </group>
+  );
+}
+
+function DiscoveryIsle() {
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.08, 0]}>
+        <circleGeometry args={[26, 48]} />
+        <meshStandardMaterial color="#6fa8c8" roughness={0.35} metalness={0.05} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, 0]}>
+        <circleGeometry args={[13, 48]} />
+        <meshStandardMaterial color="#d9c79c" roughness={1} />
+      </mesh>
+      {[
+        [-9, 5, 0.6],
+        [8.5, 6, 0.5],
+        [10, -4, 0.45],
+        [-10, -3, 0.5],
+      ].map(([x, z, scale], index) => (
+        <mesh key={index} position={[x, 0.25 * scale, z]} scale={scale} castShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#9a9488" roughness={1} />
         </mesh>
       ))}
     </group>
@@ -324,15 +433,25 @@ function WorldObjectView({
   }
 }
 
-export function WorldScene({ world, focusedId = null, onSelect }: WorldSceneProps) {
+export function WorldScene({ world, areaKey = "home", focusedId = null, onSelect }: WorldSceneProps) {
+  const isHome = areaKey === "home" || areaKey === "garden";
+  const visibleAreas = isHome ? new Set(["home", "garden"]) : new Set([areaKey]);
+
   return (
     <>
-      <Ground />
-      <House />
-      <Tree />
-      <Fence />
+      <Ground areaKey={areaKey} />
+      {isHome ? (
+        <>
+          <House />
+          <Tree />
+          <Fence />
+        </>
+      ) : null}
+      {areaKey === "art_town" ? <ArtTown /> : null}
+      {areaKey === "memory_forest" ? <MemoryForest /> : null}
+      {areaKey === "discovery_isle" ? <DiscoveryIsle /> : null}
 
-      {world.objects.map((object) => (
+      {world.objects.filter((object) => visibleAreas.has(object.areaKey)).map((object) => (
         <WorldObjectView
           key={object.id}
           object={object}

@@ -4,13 +4,15 @@ import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { WorldSummary } from "@shared/types/world";
 import { WorldScene } from "./WorldScene";
-import { buildWorldColliders } from "./worldLayout";
+import { InteriorScene } from "./InteriorScene";
+import { AREA_LAYOUT, buildAreaColliders } from "./worldLayout";
 import { PlayerControls, type Interactable } from "../controls/PlayerControls";
 
 export type WorldMode = "walk" | "orbit";
 
 interface WorldCanvasProps {
   world: WorldSummary;
+  areaKey: string;
   mode: WorldMode;
   focusedId: string | null;
   onSelect?: (memoryId: string) => void;
@@ -38,13 +40,15 @@ function WorldProbe() {
 
 export function WorldCanvas({
   world,
+  areaKey,
   mode,
   focusedId,
   onSelect,
   shadows = false,
   maxDpr = 1.5,
 }: WorldCanvasProps) {
-  const colliders = useMemo(() => buildWorldColliders(), []);
+  const layout = AREA_LAYOUT[areaKey] ?? AREA_LAYOUT.home;
+  const colliders = useMemo(() => buildAreaColliders(areaKey), [areaKey]);
 
   const interactables = useMemo<Interactable[]>(
     () =>
@@ -67,7 +71,7 @@ export function WorldCanvas({
         fov: 62,
         near: 0.1,
         far: 160,
-        position: mode === "walk" ? [0, 1.65, 11] : [13, 8, 15],
+        position: mode === "walk" ? [0, 1.65, layout.spawn[1]] : layout.orbit,
       }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
       onCreated={({ scene }) => {
@@ -77,11 +81,20 @@ export function WorldCanvas({
     >
       <WorldProbe />
       <Suspense fallback={null}>
-        <WorldScene world={world} focusedId={focusedId} onSelect={onSelect} />
+        {areaKey === "home_interior" ? (
+          <InteriorScene objects={world.objects} focusedId={focusedId} onSelect={onSelect} />
+        ) : (
+          <WorldScene
+            world={world}
+            areaKey={areaKey}
+            focusedId={focusedId}
+            onSelect={onSelect}
+          />
+        )}
       </Suspense>
 
       {mode === "walk" ? (
-        <PlayerControls colliders={colliders} interactables={interactables} spawn={[0, 11]} />
+        <PlayerControls colliders={colliders} interactables={interactables} spawn={layout.spawn} />
       ) : (
         <OrbitControls
           target={[0, 1.6, 0]}

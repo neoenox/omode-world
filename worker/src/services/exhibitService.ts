@@ -8,7 +8,7 @@ import { listChildren } from "../repositories/childRepo";
 import { findExhibit } from "../repositories/exhibitRepo";
 import { placeExhibit } from "./placement";
 import { evaluateUnlocks } from "./unlock";
-import { ensureWorld, evaluateWorldUnlocks, generateObjectsForMemory } from "./world";
+import { ensureWorld, evaluateWorldUnlocks, syncWorldObjects } from "./world";
 
 async function resolveChildId(env: Env, museumId: string, requested: string | null | undefined): Promise<string | null> {
   const children = await listChildren(env, museumId);
@@ -130,11 +130,11 @@ export async function createExhibit(
 
   // 仮想世界にも反映する（記録 → 世界の物体）
   const world = await ensureWorld(env, museumId);
-  const worldChanges = await generateObjectsForMemory(env, world.id, {
-    id: input.id,
-    categoryKey: input.categoryKey,
-  });
   const unlockedAreas = await evaluateWorldUnlocks(env, world.id, museumId);
+  const created = await syncWorldObjects(env, world.id, museumId, input.id);
+  const worldChanges = created
+    .filter((object) => object.memoryId === input.id)
+    .map((object) => ({ objectType: object.objectType, areaKey: object.areaKey }));
 
   return {
     id: input.id,

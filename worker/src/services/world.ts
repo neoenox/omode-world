@@ -88,83 +88,128 @@ export async function worldMetrics(env: Env, museumId: string): Promise<WorldMet
   return buildWorldMetrics(rows.map((row) => ({ categoryKey: row.category_key, count: row.count })));
 }
 
-interface MemoryForWorld {
+interface MemoryRow {
   id: string;
-  categoryKey: string;
+  category_key: string;
+}
+
+export interface CreatedWorldObject {
+  memoryId: string;
+  objectType: string;
+  areaKey: string;
 }
 
 /**
- * 記録1件から世界の物体を生成する。アンカーが埋まっていれば決定的な追加位置へ。
- * 既にリンクがある記録は何もしない（二重生成の防止）。
+ * 記録と世界の物体を同期する（冪等）。
+ * - 開放済みエリアのぶんだけ物体を作る
+ * - 既に (記録 × エリア × 種類) があるものは作らない
+ * - onlyMemoryId を渡すと、その記録のぶんだけを対象にする（新規登録時）
  */
-export async function generateObjectsForMemory(
+export async function syncWorldObjects(
   env: Env,
   worldId: string,
-  memory: MemoryForWorld,
-): Promise<Array<{ objectType: string; areaKey: string }>> {
-  const already = await env.DB.prepare(
-    "SELECT 1 AS linked FROM memory_object_links WHERE memory_id = ? LIMIT 1",
-  )
-    .bind(memory.id)
-    .first<{ linked: number }>();
-  if (already) return [];
-
-  const [areaRows, anchorRows] = await Promise.all([
-    env.DB.prepare("SELECT id, area_key FROM world_areas WHERE world_id = ?")
+  museumId: string,
+  onlyMemoryId?: string,
+): Promise<CreatedWorldObject[]> {
+  const [areaRows, linkRows, memoryRows] = await Promise.all([
+    env.DB.prepare("SELECT id, area_key, unlocked_at FROM world_areas WHERE world_id = ?")
       .bind(worldId)
-      .all<{ id: string; area_key: string }>(),
+      .all<{ id: string; area_key: string; unlocked_at: string | null }>(),
     env.DB.prepare(
-      "SELECT anchor_key FROM world_objects WHERE world_id = ? AND anchor_key IS NOT NULL AND deleted_at IS NULL",
+      `SELECT l.memory_id, a.area_key, o.object_type
+         FROM memory_object_links l
+         JOIN world_objects o ON o.id = l.object_id
+         JOIN world_areas a ON a.id = o.area_id
+        WHERE o.world_id = ? AND o.deleted_at IS NULL`,
     )
       .bind(worldId)
-      .all<{ anchor_key: string }>(),
+      .all<{ memory_id: string; area_key: string; object_type: string }>(),
+    onlyMemoryId
+      ? env.DB.prepare(
+          `SELECT e.id, c.category_key
+             FROM exhibits e JOIN categories c ON c.id = e.category_id
+            WHERE e.museum_id = ? AND e.id = ? AND e.deleted_at IS NULL`,
+        )
+          .bind(museumId, onlyMemoryId)
+          .all<MemoryRow>()
+      : env.DB.prepare(
+          `SELECT e.id, c.category_key
+             FROM exhibits e JOIN categories c ON c.id = e.category_id
+            WHERE e.museum_id = ? AND e.deleted_at IS NULL
+            ORDER BY e.event_date ASC`,
+        )
+          .bind(museumId)
+          .all<MemoryRow>(),
   ]);
 
+  const unlocked = new Set(
+    areaRows.results.filter((row) => row.unlocked_at !== null).map((row) => row.area_key),
+  );
   const areaIdByKey = new Map(areaRows.results.map((row) => [row.area_key, row.id]));
-  const used = new Set(anchorRows.results.map((row) => row.anchor_key));
+  const have = new Set(
+    linkRows.results.map((row) => `${row.memory_id}|${row.area_key}|${row.object_type}`),
+  );
+
+  const anchorRows = await env.DB.prepare(
+    "SELECT anchor_key FROM world_objects WHERE world_id = ? AND anchor_key IS NOT NULL AND deleted_at IS NULL",
+  )
+    .bind(worldId)
+    .all<{ anchor_key: string }>();
+  const usedAnchors = new Set(anchorRows.results.map((row) => row.anchor_key));
+
   const overflow: Record<string, number> = {};
-  const created: Array<{ objectType: string; areaKey: string }> = [];
+  const created: CreatedWorldObject[] = [];
   const now = nowIso();
 
-  for (const rule of objectRulesFor(memory.categoryKey)) {
-    const anchor = WORLD_ANCHORS.find(
-      (candidate) => candidate.objectType === rule.objectType && !used.has(candidate.key),
-    );
+  for (const memory of memoryRows.results) {
+    for (const rule of objectRulesFor(memory.category_key)) {
+      if (!unlocked.has(rule.areaKey)) continue;
 
-    let x: number;
-    let y: number;
-    let z: number;
-    let rotY: number;
-    let anchorKey: string | null;
+      const key = `${memory.id}|${rule.areaKey}|${rule.objectType}`;
+      if (have.has(key)) continue;
 
-    if (anchor) {
-      used.add(anchor.key);
-      ({ x, y, z, rotY } = anchor);
-      anchorKey = anchor.key;
-    } else {
-      const index = overflow[rule.objectType] ?? 0;
-      overflow[rule.objectType] = index + 1;
-      ({ x, y, z, rotY } = fallbackPosition(rule.objectType, index));
-      anchorKey = null;
+      const areaId = areaIdByKey.get(rule.areaKey);
+      if (!areaId) continue;
+
+      const anchor = WORLD_ANCHORS.find(
+        (candidate) =>
+          candidate.areaKey === rule.areaKey &&
+          candidate.objectType === rule.objectType &&
+          !usedAnchors.has(candidate.key),
+      );
+
+      let x: number;
+      let y: number;
+      let z: number;
+      let rotY: number;
+      let anchorKey: string | null;
+
+      if (anchor) {
+        usedAnchors.add(anchor.key);
+        ({ x, y, z, rotY } = anchor);
+        anchorKey = anchor.key;
+      } else {
+        const index = overflow[rule.objectType] ?? 0;
+        overflow[rule.objectType] = index + 1;
+        ({ x, y, z, rotY } = fallbackPosition(rule.objectType, index));
+        anchorKey = null;
+      }
+
+      const objectId = ulid();
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO world_objects
+             (id, world_id, area_id, object_type, anchor_key, pos_x, pos_y, pos_z, rot_y, scale, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        ).bind(objectId, worldId, areaId, rule.objectType, anchorKey, x, y, z, rotY, now, now),
+        env.DB.prepare(
+          "INSERT INTO memory_object_links (memory_id, object_id, role, created_at) VALUES (?, ?, 'primary', ?)",
+        ).bind(memory.id, objectId, now),
+      ]);
+
+      have.add(key);
+      created.push({ memoryId: memory.id, objectType: rule.objectType, areaKey: rule.areaKey });
     }
-
-    const areaId = areaIdByKey.get(rule.areaKey) ?? areaIdByKey.get("garden");
-    if (!areaId) continue;
-
-    const objectId = ulid();
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO world_objects
-           (id, world_id, area_id, object_type, anchor_key, pos_x, pos_y, pos_z, rot_y, scale, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-      ).bind(objectId, worldId, areaId, rule.objectType, anchorKey, x, y, z, rotY, now, now),
-      env.DB.prepare(
-        `INSERT INTO memory_object_links (memory_id, object_id, role, created_at)
-         VALUES (?, ?, 'primary', ?)`,
-      ).bind(memory.id, objectId, now),
-    ]);
-
-    created.push({ objectType: rule.objectType, areaKey: rule.areaKey });
   }
 
   return created;
@@ -257,27 +302,9 @@ interface ObjectRow {
 export async function getWorldSummary(env: Env, museumId: string): Promise<WorldSummary> {
   const world = await ensureWorld(env, museumId);
 
-  // 既存の記録（世界導入前のデータ）を世界へ反映する
-  const unlinked = await env.DB.prepare(
-    `SELECT e.id, c.category_key
-       FROM exhibits e
-       JOIN categories c ON c.id = e.category_id
-      WHERE e.museum_id = ? AND e.deleted_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM memory_object_links l WHERE l.memory_id = e.id)
-      ORDER BY e.event_date ASC
-      LIMIT 100`,
-  )
-    .bind(museumId)
-    .all<{ id: string; category_key: string }>();
-
-  for (const memory of unlinked.results) {
-    await generateObjectsForMemory(env, world.id, {
-      id: memory.id,
-      categoryKey: memory.category_key,
-    });
-  }
-
+  // 先に開放判定をしてから、開放済みエリアの物体を揃える（冪等）
   await evaluateWorldUnlocks(env, world.id, museumId);
+  await syncWorldObjects(env, world.id, museumId);
 
   const [areaRows, objectRows, metrics, recent] = await Promise.all([
     env.DB.prepare(

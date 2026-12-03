@@ -29,6 +29,7 @@ export function WorldPage() {
   const setFocused = useExplorationStore((state) => state.setFocused);
 
   const [modeOverride, setModeOverride] = useState<WorldMode | null>(null);
+  const [areaKey, setAreaKey] = useState<string>(searchParams.get("area") ?? "home");
   const mode: WorldMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
@@ -36,11 +37,12 @@ export function WorldPage() {
   useEffect(() => {
     setFocused(null);
     return () => setFocused(null);
-  }, [setFocused]);
+  }, [setFocused, areaKey]);
 
   const focusedMemory = worldQuery.data?.objects.find(
     (object) => object.memory && object.memory.id === focusedId,
   )?.memory;
+  const isInterior = areaKey === "home_interior";
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#bcd6e6]">
@@ -62,8 +64,9 @@ export function WorldPage() {
         ) : (
           <Suspense fallback={<div className="grid h-full place-items-center"><Spinner label="3Dを準備しています" /></div>}>
             <WorldCanvas
-              key={mode}
+              key={`${mode}-${areaKey}`}
               world={worldQuery.data}
+              areaKey={areaKey}
               mode={mode}
               focusedId={focusedId}
               onSelect={mode === "orbit" ? openDetail : undefined}
@@ -105,6 +108,61 @@ export function WorldPage() {
           戻る
         </Link>
       </header>
+
+      {worldQuery.data ? (
+        <div className="pointer-events-none absolute inset-x-0 top-[4.5rem] px-4 sm:top-24">
+          <div className="pointer-events-auto mx-auto flex max-w-3xl gap-2 overflow-x-auto pb-1">
+            {worldQuery.data.areas
+              .flatMap((area) =>
+                area.key === "home"
+                  ? [
+                      area,
+                      {
+                        key: "home_interior",
+                        name: "家の中",
+                        description: "室内で作品を鑑賞する",
+                        unlocked: area.unlocked,
+                        unlockedAt: area.unlockedAt,
+                      },
+                    ]
+                  : [area],
+              )
+              .map((area) => {
+              const active = area.key === areaKey || (areaKey === "garden" && area.key === "home");
+              return (
+                <button
+                  key={area.key}
+                  type="button"
+                  disabled={!area.unlocked}
+                  onClick={() => setAreaKey(area.key)}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs backdrop-blur transition ${
+                    active
+                      ? "bg-paper text-ink"
+                      : area.unlocked
+                        ? "bg-black/30 text-white/85 hover:bg-black/45"
+                        : "bg-black/20 text-white/40"
+                  }`}
+                >
+                  {area.name}
+                  {area.unlocked ? "" : " 🔒"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {isInterior ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setAreaKey("home")}
+            className="pointer-events-auto rounded-full bg-black/40 px-5 py-2.5 text-xs text-white backdrop-blur transition hover:bg-black/55"
+          >
+            外へ出る
+          </button>
+        </div>
+      ) : null}
 
       {mode === "walk" && !locked && !detailId ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
