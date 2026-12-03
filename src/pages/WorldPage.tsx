@@ -1,0 +1,136 @@
+import { Suspense, lazy, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+import { api } from "@/services/api/client";
+import type { WorldSummary } from "@shared/types/world";
+import { useExplorationStore } from "@/stores/explorationStore";
+import { useDeviceProfile } from "@/hooks/useDeviceProfile";
+import { buttonClass, Spinner } from "@/components/common/ui";
+import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
+import type { WorldMode } from "@/three/world/WorldCanvas";
+
+const WorldCanvas = lazy(() =>
+  import("@/three/world/WorldCanvas").then((module) => ({ default: module.WorldCanvas })),
+);
+
+export function WorldPage() {
+  const profile = useDeviceProfile();
+  const [searchParams] = useSearchParams();
+  const worldQuery = useQuery({
+    queryKey: ["world"],
+    queryFn: () => api<WorldSummary>("/api/world"),
+  });
+
+  const focusedId = useExplorationStore((state) => state.focusedId);
+  const detailId = useExplorationStore((state) => state.detailId);
+  const locked = useExplorationStore((state) => state.locked);
+  const openDetail = useExplorationStore((state) => state.openDetail);
+  const closeDetail = useExplorationStore((state) => state.closeDetail);
+  const setFocused = useExplorationStore((state) => state.setFocused);
+
+  const [modeOverride, setModeOverride] = useState<WorldMode | null>(null);
+  const mode: WorldMode = profile.isTouch
+    ? "orbit"
+    : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
+
+  useEffect(() => {
+    setFocused(null);
+    return () => setFocused(null);
+  }, [setFocused]);
+
+  const focusedMemory = worldQuery.data?.objects.find(
+    (object) => object.memory && object.memory.id === focusedId,
+  )?.memory;
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-[#bcd6e6]">
+      <div className="absolute inset-0">
+        {worldQuery.isPending ? (
+          <div className="grid h-full place-items-center">
+            <Spinner label="世界をひらいています" />
+          </div>
+        ) : worldQuery.isError ? (
+          <div className="grid h-full place-items-center px-6 text-center">
+            <div>
+              <p className="font-display text-xl">世界を読み込めませんでした</p>
+              <p className="mt-2 text-sm text-ink-soft">{worldQuery.error.message}</p>
+              <Link to="/" className={`${buttonClass("secondary")} mt-6`}>
+                ホームへ戻る
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <Suspense fallback={<div className="grid h-full place-items-center"><Spinner label="3Dを準備しています" /></div>}>
+            <WorldCanvas
+              key={mode}
+              world={worldQuery.data}
+              mode={mode}
+              focusedId={focusedId}
+              onSelect={mode === "orbit" ? openDetail : undefined}
+              shadows={profile.shadows}
+              maxDpr={profile.maxDpr}
+            />
+          </Suspense>
+        )}
+      </div>
+
+      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:p-6">
+        <div className="pointer-events-auto flex items-center gap-2">
+          <span className="rounded-full bg-black/30 px-4 py-2 text-xs tracking-[0.15em] text-white/90 uppercase backdrop-blur">
+            {mode === "walk" ? "探索モード" : "鑑賞モード"}
+          </span>
+
+          {!profile.isTouch ? (
+            <div className="flex overflow-hidden rounded-full bg-black/30 p-0.5 backdrop-blur">
+              {(["walk", "orbit"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setModeOverride(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs transition ${
+                    mode === value ? "bg-paper text-ink" : "text-white/75 hover:text-white"
+                  }`}
+                >
+                  {value === "walk" ? "歩く" : "見渡す"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <Link
+          to="/"
+          className="pointer-events-auto rounded-full bg-black/30 px-4 py-2 text-xs text-white/90 backdrop-blur transition hover:bg-black/45"
+        >
+          戻る
+        </Link>
+      </header>
+
+      {mode === "walk" && !locked && !detailId ? (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="pointer-events-auto rounded-2xl border border-white/15 bg-black/40 px-6 py-5 text-center text-white backdrop-blur">
+            <p className="font-display text-lg">クリックして世界を歩く</p>
+            <p className="mt-2 text-xs text-white/70">WASD 移動 / マウス 視点 / E で見る / ESC で解除</p>
+          </div>
+        </div>
+      ) : null}
+
+      {mode === "walk" && locked ? (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <span className="size-1.5 rounded-full bg-white/80" />
+        </div>
+      ) : null}
+
+      {mode === "walk" && locked && focusedMemory ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
+          <div className="rounded-full border border-white/20 bg-black/45 px-5 py-2 text-sm text-white backdrop-blur">
+            <span className="mr-2 rounded border border-white/30 px-1.5 py-0.5 text-[10px] tracking-widest">E</span>
+            {focusedMemory.title}
+          </div>
+        </div>
+      ) : null}
+
+      {detailId ? <ExhibitDetailSheet id={detailId} onClose={closeDetail} /> : null}
+    </div>
+  );
+}

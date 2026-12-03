@@ -31,11 +31,11 @@ export function ExhibitsPage() {
     <main className="mx-auto max-w-5xl px-5 py-8 sm:py-12">
       <PageHeader
         eyebrow="Collection"
-        title="展示物"
-        description="登録した作品をまとめて見られます。"
+        title="記録"
+        description="世界に追加した記録をまとめて見られます。"
         actions={
           <Link to="/exhibits/new" className={buttonClass("primary")}>
-            作品を登録
+            記録を追加
           </Link>
         }
       />
@@ -71,9 +71,9 @@ export function ExhibitsPage() {
           <Card className="p-6 text-sm text-ink-soft">{list.error.message}</Card>
         ) : list.data.items.length === 0 ? (
           <Card className="p-8 text-center">
-            <p className="font-display text-lg">まだ作品がありません</p>
+            <p className="font-display text-lg">まだ記録がありません</p>
             <Link to="/exhibits/new" className={`${buttonClass("primary")} mt-5`}>
-              最初の作品を登録する
+              最初の記録を追加する
             </Link>
           </Card>
         ) : (

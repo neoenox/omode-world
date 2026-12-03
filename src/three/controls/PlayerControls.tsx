@@ -20,6 +20,8 @@ export interface Interactable {
 interface PlayerControlsProps {
   colliders: WallBox[];
   interactables: Interactable[];
+  /** 開始位置 (x, z)。既定はミュージアムのエントランス */
+  spawn?: [number, number];
 }
 
 function blocked(x: number, z: number, colliders: WallBox[]): boolean {
@@ -80,7 +82,7 @@ function segmentBlocked(
   return false;
 }
 
-export function PlayerControls({ colliders, interactables }: PlayerControlsProps) {
+export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: PlayerControlsProps) {
   const { camera, gl } = useThree();
   const setFocused = useExplorationStore((state) => state.setFocused);
   const openDetail = useExplorationStore((state) => state.openDetail);
@@ -90,7 +92,7 @@ export function PlayerControls({ colliders, interactables }: PlayerControlsProps
   const pitch = useRef(0);
   const keys = useRef(new Set<string>());
   const velocity = useRef(new THREE.Vector3());
-  const position = useRef(new THREE.Vector3(0, EYE_HEIGHT, 2.6));
+  const position = useRef(new THREE.Vector3(spawn[0], EYE_HEIGHT, spawn[1]));
   const focusRef = useRef<string | null>(null);
   const focusTimer = useRef(0);
   const frameCount = useRef(0);

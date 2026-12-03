@@ -3,6 +3,7 @@ import { HttpError, json, readJson, requireMuseum } from "../lib/http";
 import { mediaCompleteSchema, mediaStartSchema } from "@shared/schemas";
 import { nowIso, isoPlusDays } from "../lib/clock";
 import { ulid } from "../lib/ids";
+import { assertWithinQuota } from "../services/quota";
 import {
   MAX_AUDIO_BYTES,
   MAX_IMAGE_BYTES,
@@ -40,6 +41,9 @@ export function registerMediaRoutes(router: Router): void {
     const { museumId } = requireMuseum(ctx);
     const body = mediaStartSchema.parse(await readJson(ctx.request));
 
+    // 枠を作る前に、ファイル数の上限を確認する
+    await assertWithinQuota(ctx.env, museumId, { objects: 1 });
+
     const assetId = ulid();
     const now = nowIso();
 
@@ -65,7 +69,8 @@ export function registerMediaRoutes(router: Router): void {
   // 2) 本体を送る（クライアントで再エンコード済みの WebP を想定）
   router.put("/api/media/upload/:uploadId", async (ctx) => {
     const { museumId } = requireMuseum(ctx);
-    const variant = ctx.url.searchParams.get("variant") === "thumb" ? "thumb" : "original";
+    const requested = ctx.url.searchParams.get("variant");
+    const variant = requested === "thumb" ? "thumb" : requested === "source" ? "source" : "original";
 
     const row = await ctx.env.DB.prepare(
       `SELECT id, museum_id, object_key, mime_type, media_type, status
@@ -79,16 +84,34 @@ export function registerMediaRoutes(router: Router): void {
 
     const limit = row.media_type === "image" ? MAX_IMAGE_BYTES : MAX_AUDIO_BYTES;
     const bytes = await readBodyWithLimit(ctx.request, limit);
+
+    // pending 行が 1 バイトとして数えられているので差し引く
+    await assertWithinQuota(ctx.env, museumId, { bytes: Math.max(bytes.byteLength - 1, 0) });
     const detected = assertMediaKind(sniffMedia(bytes), row.media_type);
     const mime = mimeFor(detected.format);
 
-    if (variant === "thumb" && detected.kind !== "image") {
-      throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE", "サムネイルは画像のみです");
+    if (variant !== "original" && detected.kind !== "image") {
+      throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE", "画像のみアップロードできます");
+    }
+
+    const now = nowIso();
+
+    if (variant === "source") {
+      // 原本は再エンコードせずそのまま保存する（ユーザーが明示的に選んだ場合のみ）
+      const key = objectKey(museumId, row.id, "source");
+      await putObject(ctx.env, key, bytes, mime);
+      await ctx.env.DB.prepare(
+        `UPDATE media_assets
+            SET source_object_key = ?, source_mime = ?, source_size = ?, updated_at = ?
+          WHERE museum_id = ? AND id = ?`,
+      )
+        .bind(key, mime, bytes.byteLength, now, museumId, row.id)
+        .run();
+      return json({ ok: true, bytes: bytes.byteLength, mime });
     }
 
     const key = objectKey(museumId, row.id, variant);
     const checksum = await putObject(ctx.env, key, bytes, mime);
-    const now = nowIso();
 
     if (variant === "thumb") {
       await ctx.env.DB.prepare(
@@ -157,27 +180,46 @@ export function registerMediaRoutes(router: Router): void {
 
   router.get("/api/media/:id/content", async (ctx) => {
     const { museumId } = requireMuseum(ctx);
-    const variant = ctx.url.searchParams.get("variant") === "thumb" ? "thumb" : "original";
+    const requested = ctx.url.searchParams.get("variant");
+    const variant = requested === "thumb" ? "thumb" : requested === "source" ? "source" : "original";
 
     const row = await ctx.env.DB.prepare(
-      `SELECT m.id, m.object_key, m.thumb_object_key, m.mime_type
+      `SELECT m.id, m.object_key, m.thumb_object_key, m.mime_type, m.source_object_key, m.source_mime
          FROM media_assets m
          JOIN exhibits e ON e.id = m.exhibit_id AND e.museum_id = ?
         WHERE m.id = ? AND m.deleted_at IS NULL AND m.status = 'ready'`,
     )
       .bind(museumId, ctx.params.id)
-      .first<{ id: string; object_key: string; thumb_object_key: string | null; mime_type: string }>();
+      .first<{
+        id: string;
+        object_key: string;
+        thumb_object_key: string | null;
+        mime_type: string;
+        source_object_key: string | null;
+        source_mime: string | null;
+      }>();
 
     if (!row) throw new HttpError(404, "NOT_FOUND", "メディアが見つかりません");
 
-    const key = variant === "thumb" && row.thumb_object_key ? row.thumb_object_key : row.object_key;
+    if (variant === "source" && !row.source_object_key) {
+      throw new HttpError(404, "NOT_FOUND", "原本は保存されていません");
+    }
+
+    const key =
+      variant === "thumb" && row.thumb_object_key
+        ? row.thumb_object_key
+        : variant === "source" && row.source_object_key
+          ? row.source_object_key
+          : row.object_key;
+    const contentType =
+      variant === "source" && row.source_mime ? row.source_mime : row.mime_type;
     const rangeHeader = ctx.request.headers.get("range");
     const range = rangeHeader ? parseRange(rangeHeader) : null;
     const object = await ctx.env.MEDIA.get(key, range ? { range } : undefined);
     if (!object) throw new HttpError(404, "NOT_FOUND", "メディアが見つかりません");
 
     const headers = new Headers();
-    headers.set("content-type", row.mime_type);
+    headers.set("content-type", contentType);
     headers.set("cache-control", "private, max-age=604800, immutable");
     headers.set("etag", object.httpEtag);
     headers.set("accept-ranges", "bytes");

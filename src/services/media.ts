@@ -74,10 +74,16 @@ async function putBinary(path: string, body: Blob, contentType: string): Promise
   }
 }
 
+const SOURCE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 export async function uploadImage(
   file: File,
-  onProgress?: (stage: "encode" | "upload" | "complete") => void,
+  options: {
+    keepOriginal?: boolean;
+    onProgress?: (stage: "encode" | "upload" | "complete") => void;
+  } = {},
 ): Promise<{ mediaId: string; width: number; height: number }> {
+  const onProgress = options.onProgress;
   onProgress?.("encode");
   const prepared = await prepareImage(file);
 
@@ -90,6 +96,19 @@ export async function uploadImage(
 
   await putBinary(`/api/media/upload/${started.uploadId}?variant=original`, prepared.original, "image/webp");
   await putBinary(`/api/media/upload/${started.uploadId}?variant=thumb`, prepared.thumb, "image/webp");
+
+  // 元の写真を残す設定のときだけ、原本をそのまま保存する
+  if (options.keepOriginal && SOURCE_TYPES.has(file.type) && file.size <= 20 * 1024 * 1024) {
+    try {
+      await putBinary(
+        `/api/media/upload/${started.uploadId}?variant=source`,
+        file,
+        file.type,
+      );
+    } catch {
+      // 原本の保存に失敗しても、圧縮版があれば記録は成立させる
+    }
+  }
 
   onProgress?.("complete");
   await postJson("/api/media/complete", {

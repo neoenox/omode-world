@@ -8,13 +8,15 @@ export interface MuseumRow {
   visibility: string;
   timezone: string;
   default_view_mode: string;
+  store_originals: number;
   created_at: string;
   updated_at: string;
 }
 
 export async function findMuseumByOwner(env: Env, userId: string): Promise<MuseumRow | null> {
   return env.DB.prepare(
-    `SELECT id, owner_user_id, name, theme_id, visibility, timezone, default_view_mode, created_at, updated_at
+    `SELECT id, owner_user_id, name, theme_id, visibility, timezone, default_view_mode,
+            store_originals, created_at, updated_at
        FROM museums WHERE owner_user_id = ? AND deleted_at IS NULL`,
   )
     .bind(userId)
@@ -36,7 +38,13 @@ export async function insertMuseum(
 export async function updateMuseum(
   env: Env,
   museumId: string,
-  input: { name?: string; themeId?: string; defaultViewMode?: string; now: string },
+  input: {
+    name?: string;
+    themeId?: string;
+    defaultViewMode?: string;
+    storeOriginals?: boolean;
+    now: string;
+  },
 ): Promise<void> {
   const assignments: string[] = [];
   const values: unknown[] = [];
@@ -52,6 +60,10 @@ export async function updateMuseum(
   if (input.defaultViewMode !== undefined) {
     assignments.push("default_view_mode = ?");
     values.push(input.defaultViewMode);
+  }
+  if (input.storeOriginals !== undefined) {
+    assignments.push("store_originals = ?");
+    values.push(input.storeOriginals ? 1 : 0);
   }
 
   if (assignments.length === 0) return;

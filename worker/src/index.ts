@@ -12,8 +12,10 @@ import { registerUnlockRoutes } from "./routes/unlocks";
 import { registerExhibitRoutes } from "./routes/exhibits";
 import { registerMediaRoutes } from "./routes/media";
 import { registerSceneRoutes } from "./routes/scene";
+import { registerWorldRoutes } from "./routes/world";
 import { registerDevRoutes } from "./routes/dev";
 import { ZodError } from "zod";
+import { purgeExpired } from "./services/purge";
 
 const router = new Router();
 
@@ -27,6 +29,7 @@ registerUnlockRoutes(router);
 registerExhibitRoutes(router);
 registerMediaRoutes(router);
 registerSceneRoutes(router);
+registerWorldRoutes(router);
 registerDevRoutes(router);
 
 function assertSameOrigin(request: Request, env: Env): void {
@@ -101,6 +104,14 @@ function handleError(error: unknown, requestId: string): Response {
 }
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      purgeExpired(env).then((result) => {
+        console.log("purge", JSON.stringify(result));
+      }),
+    );
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const requestId = crypto.randomUUID();

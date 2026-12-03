@@ -54,9 +54,9 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
       />
       <div className="relative z-10 max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-line bg-paper-raised p-6 shadow-2xl sm:rounded-3xl sm:p-8">
         {query.isPending ? (
-          <Spinner label="展示物を読み込んでいます" />
+          <Spinner label="記録を読み込んでいます" />
         ) : query.isError ? (
-          <p className="text-sm text-ink-soft">展示物を読み込めませんでした。</p>
+          <p className="text-sm text-ink-soft">記録を読み込めませんでした。</p>
         ) : (
           <article>
             {query.data.thumbUrl ? (
@@ -78,6 +78,16 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
 
             {query.data.description ? (
               <p className="mt-5 text-sm leading-relaxed text-ink-soft">{query.data.description}</p>
+            ) : null}
+
+            {query.data.sourceUrl ? (
+              <a
+                href={query.data.sourceUrl}
+                download
+                className="mt-4 inline-flex items-center gap-2 text-sm text-ink-soft underline underline-offset-4 hover:text-ink"
+              >
+                元の写真をダウンロード
+              </a>
             ) : null}
 
             {query.data.audioUrl ? (

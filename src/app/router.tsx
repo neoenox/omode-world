@@ -2,12 +2,16 @@ import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { BottomNav, shouldHideNav } from "@/components/common/BottomNav";
 import { RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/pages/LoginPage";
-import { MuseumTopPage } from "@/pages/MuseumTopPage";
+import { HomePage } from "@/pages/HomePage";
 import { lazy, Suspense } from "react";
 import { Spinner } from "@/components/common/ui";
 
 const MuseumPage = lazy(() =>
   import("@/pages/MuseumPage").then((module) => ({ default: module.MuseumPage })),
+);
+
+const WorldPage = lazy(() =>
+  import("@/pages/WorldPage").then((module) => ({ default: module.WorldPage })),
 );
 import { SetupPage } from "@/pages/SetupPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -52,11 +56,27 @@ export const router = createBrowserRouter([
         index: true,
         element: (
           <RequireAuth>
-            <MuseumTopPage />
+            <HomePage />
           </RequireAuth>
         ),
       },
       { path: "login", element: <LoginPage /> },
+      {
+        path: "world",
+        element: (
+          <RequireAuth>
+            <Suspense
+              fallback={
+                <div className="grid h-dvh place-items-center bg-[#bcd6e6]">
+                  <Spinner label="世界を開いています" />
+                </div>
+              }
+            >
+              <WorldPage />
+            </Suspense>
+          </RequireAuth>
+        ),
+      },
       {
         path: "museum",
         element: (

@@ -15,6 +15,7 @@ const MAX_PHOTOS = 3;
 interface CreateResponse {
   exhibit: ExhibitSummary;
   newlyUnlocked: string[];
+  worldChanges: Array<{ objectType: string; areaKey: string }>;
 }
 
 export function ExhibitNewPage() {
@@ -30,10 +31,15 @@ export function ExhibitNewPage() {
     queryKey: ["children"],
     queryFn: () => api<{ items: Child[] }>("/api/children"),
   });
+  const museum = useQuery({
+    queryKey: ["museum"],
+    queryFn: () => api<{ storeOriginals: boolean }>("/api/museum"),
+  });
 
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [showMore, setShowMore] = useState(false);
+  const [keepOriginal, setKeepOriginal] = useState<boolean | null>(null);
   const [audio, setAudio] = useState<AudioClip | null>(null);
   const [draft, setDraft] = useState<ExhibitDraft>(() => ({
     title: "",
@@ -47,6 +53,13 @@ export function ExhibitNewPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // 設定の既定値を一度だけ反映する（ユーザーが変更したら尊重する）
+  useEffect(() => {
+    if (keepOriginal === null && museum.data) {
+      setKeepOriginal(museum.data.storeOriginals);
+    }
+  }, [museum.data, keepOriginal]);
 
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));
@@ -74,9 +87,10 @@ export function ExhibitNewPage() {
 
     try {
       const mediaIds: string[] = [];
+      const saveOriginal = keepOriginal ?? museum.data?.storeOriginals ?? false;
       for (let index = 0; index < files.length; index += 1) {
         setStatus(`写真を準備しています（${index + 1}/${files.length}）`);
-        const uploaded = await uploadImage(files[index]);
+        const uploaded = await uploadImage(files[index], { keepOriginal: saveOriginal });
         mediaIds.push(uploaded.mediaId);
       }
 
@@ -95,7 +109,10 @@ export function ExhibitNewPage() {
       });
 
       await queryClient.invalidateQueries();
-      navigate("/", { replace: true, state: { unlocked: created.newlyUnlocked } });
+      navigate("/", {
+        replace: true,
+        state: { unlocked: created.newlyUnlocked, worldChanges: created.worldChanges },
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "保存に失敗しました");
       setSubmitting(false);
@@ -108,8 +125,8 @@ export function ExhibitNewPage() {
   return (
     <main className="mx-auto max-w-xl px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 sm:py-12">
       <PageHeader
-        eyebrow="New exhibit"
-        title="作品を登録する"
+        eyebrow="New memory"
+        title="記録を追加する"
         description="写真は端末内で変換され、位置情報などのメタデータは保存されません。"
       />
 
@@ -147,6 +164,20 @@ export function ExhibitNewPage() {
               </button>
             ) : null}
           </div>
+
+          <label className="mt-4 flex items-start gap-3 rounded-lg border border-line bg-paper px-4 py-3">
+            <input
+              type="checkbox"
+              checked={keepOriginal ?? museum.data?.storeOriginals ?? false}
+              onChange={(event) => setKeepOriginal(event.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--color-clay)]"
+            />
+            <span className="text-xs leading-relaxed text-ink-soft">
+              <span className="font-medium text-ink">元の写真も保存する</span>
+              <br />
+              オフの場合は軽くした写真だけを保存します。オンにすると容量を多く使います。
+            </span>
+          </label>
 
           <input
             ref={fileInput}

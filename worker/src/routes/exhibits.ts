@@ -65,7 +65,11 @@ export function registerExhibitRoutes(router: Router): void {
     const row = await loadCreatedExhibit(ctx.env, museumId, result.id);
 
     return json(
-      { exhibit: toExhibitSummary(row), newlyUnlocked: result.newlyUnlocked },
+      {
+        exhibit: toExhibitSummary(row),
+        newlyUnlocked: result.newlyUnlocked,
+        worldChanges: result.worldChanges,
+      },
       { status: 201 },
     );
   });
@@ -118,7 +122,11 @@ export function registerExhibitRoutes(router: Router): void {
                 LIMIT 1) AS thumb_id,
               (SELECT m.id FROM media_assets m
                 WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready' AND m.media_type = 'audio'
-                ORDER BY m.created_at LIMIT 1) AS audio_id
+                ORDER BY m.created_at LIMIT 1) AS audio_id,
+              (SELECT m.id FROM media_assets m
+                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
+                  AND m.media_type = 'image' AND m.source_object_key IS NOT NULL
+                ORDER BY CASE m.role WHEN 'hero' THEN 0 ELSE 1 END, m.sort_order LIMIT 1) AS source_id
          FROM exhibits e
          JOIN categories c ON c.id = e.category_id
          LEFT JOIN children ch ON ch.id = e.child_id
@@ -147,6 +155,9 @@ export function registerExhibitRoutes(router: Router): void {
         childComment: row.child_comment,
         parentComment: row.parent_comment,
         audioUrl: row.audio_id ? `/api/media/${String(row.audio_id)}/content` : null,
+        sourceUrl: row.source_id
+          ? `/api/media/${String(row.source_id)}/content?variant=source`
+          : null,
         version: row.version,
       },
       { headers: { etag: `"v${row.version}"` } },

@@ -54,7 +54,7 @@ function makeLabelTexture(title: string, category: string, date: string): THREE.
   return texture;
 }
 
-function LabelArtwork({ title, category, date }: { title: string; category: string; date: string }) {
+export function LabelArtwork({ title, category, date }: { title: string; category: string; date: string }) {
   const texture = useMemo(() => makeLabelTexture(title, category, date), [title, category, date]);
 
   useEffect(() => () => texture.dispose(), [texture]);
@@ -67,7 +67,7 @@ function LabelArtwork({ title, category, date }: { title: string; category: stri
   );
 }
 
-function ImageArtwork({ url }: { url: string }) {
+export function ImageArtwork({ url }: { url: string }) {
   const texture = useTexture(url);
 
   useEffect(() => {

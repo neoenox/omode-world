@@ -57,7 +57,7 @@ export function TimelinePage() {
       <PageHeader
         eyebrow="Timeline"
         title="成長年表"
-        description="いつ、どんな作品を作ったか。年月をさかのぼって振り返れます。"
+        description="いつ、どんな記録を残したか。年月をさかのぼって振り返れます。"
         actions={
           <Link to="/" className={buttonClass("ghost")}>
             トップへ
@@ -115,7 +115,7 @@ export function TimelinePage() {
           <Card className="p-8 text-center">
             <p className="font-display text-lg">まだ記録がありません</p>
             <Link to="/exhibits/new" className={`${buttonClass("primary")} mt-5`}>
-              最初の作品を登録する
+              最初の記録を追加する
             </Link>
           </Card>
         ) : (

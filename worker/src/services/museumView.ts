@@ -24,6 +24,7 @@ export async function buildMuseumSummary(env: Env, userId: string): Promise<Muse
       row.default_view_mode === "fps" || row.default_view_mode === "gallery"
         ? row.default_view_mode
         : "auto",
+    storeOriginals: row.store_originals === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     exhibitCount,

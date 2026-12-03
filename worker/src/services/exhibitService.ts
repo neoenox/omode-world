@@ -8,6 +8,7 @@ import { listChildren } from "../repositories/childRepo";
 import { findExhibit } from "../repositories/exhibitRepo";
 import { placeExhibit } from "./placement";
 import { evaluateUnlocks } from "./unlock";
+import { ensureWorld, evaluateWorldUnlocks, generateObjectsForMemory } from "./world";
 
 async function resolveChildId(env: Env, museumId: string, requested: string | null | undefined): Promise<string | null> {
   const children = await listChildren(env, museumId);
@@ -39,6 +40,7 @@ async function assertMediaAttachable(env: Env, museumId: string, mediaIds: strin
 export interface CreateExhibitResult {
   id: string;
   newlyUnlocked: string[];
+  worldChanges: Array<{ objectType: string; areaKey: string }>;
 }
 
 export async function createExhibit(
@@ -110,7 +112,22 @@ export async function createExhibit(
 
   const newly = await evaluateUnlocks(env, museumId);
 
-  return { id: input.id, newlyUnlocked: newly.map((rule) => rule.label) };
+  // 仮想世界にも反映する（記録 → 世界の物体）
+  const world = await ensureWorld(env, museumId);
+  const worldChanges = await generateObjectsForMemory(env, world.id, {
+    id: input.id,
+    categoryKey: input.categoryKey,
+  });
+  const unlockedAreas = await evaluateWorldUnlocks(env, world.id, museumId);
+
+  return {
+    id: input.id,
+    newlyUnlocked: [
+      ...newly.map((rule) => rule.label),
+      ...unlockedAreas.map((area) => area.name),
+    ],
+    worldChanges,
+  };
 }
 
 export async function updateExhibit(

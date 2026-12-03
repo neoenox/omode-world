@@ -7,6 +7,9 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
 
+  // 毎日 03:00 UTC に期限切れデータを物理削除する
+  "triggers": { "crons": ["0 3 * * *"] },
+
   // 静的配信と API を同一オリジンで提供する（§7-1）。
   // /api/* だけ Worker を通し、それ以外はビルド済みアセットを返す。
   "assets": {

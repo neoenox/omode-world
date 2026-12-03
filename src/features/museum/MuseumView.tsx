@@ -40,8 +40,9 @@ export function MuseumView() {
 
   const requested = searchParams.get("mode");
   const [modeOverride, setModeOverride] = useState<ViewMode | null>(null);
-  const mode: ViewMode =
-    modeOverride ?? (requested === "gallery" || profile.isTouch ? "orbit" : "walk");
+  const mode: ViewMode = profile.isTouch
+    ? "orbit"
+    : modeOverride ?? (requested === "gallery" ? "orbit" : "walk");
 
   const [seeding, setSeeding] = useState(false);
   const [seedError, setSeedError] = useState<string | null>(null);

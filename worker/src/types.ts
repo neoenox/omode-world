@@ -8,6 +8,9 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   SESSION_PEPPER?: string;
+  /** テスト用に上限を上書きする（未設定なら既定値） */
+  MAX_MUSEUM_BYTES?: string;
+  MAX_MUSEUM_OBJECTS?: string;
 }
 
 export interface AuthUser {

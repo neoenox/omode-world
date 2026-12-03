@@ -92,7 +92,7 @@ export function EditExhibitPage() {
     <main className="mx-auto max-w-xl px-5 pb-28 pt-8 sm:py-12">
       <PageHeader
         eyebrow="Edit exhibit"
-        title="展示物を編集する"
+        title="記録を編集する"
         description="写真の差し替えはできません。文章とカテゴリを直せます。"
       />
 

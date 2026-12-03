@@ -28,6 +28,7 @@ export const museumUpdateSchema = z.strictObject({
   name: z.string().trim().min(1).max(60).optional(),
   themeId: z.string().min(1).max(40).optional(),
   defaultViewMode: viewMode.optional(),
+  storeOriginals: z.boolean().optional(),
 });
 
 export const exhibitCreateSchema = z.strictObject({

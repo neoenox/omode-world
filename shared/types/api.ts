@@ -16,6 +16,7 @@ export interface Museum {
   visibility: Visibility;
   timezone: string;
   defaultViewMode: ViewMode;
+  storeOriginals: boolean;
   createdAt: string;
   updatedAt: string;
 }

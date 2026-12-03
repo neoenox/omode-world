@@ -58,7 +58,11 @@ export function mimeFor(format: ImageFormat | AudioFormat): string {
   return AUDIO_MIME[format as AudioFormat];
 }
 
-export function objectKey(museumId: string, assetId: string, variant: "original" | "thumb"): string {
+export function objectKey(
+  museumId: string,
+  assetId: string,
+  variant: "original" | "thumb" | "source",
+): string {
   return `m/${museumId}/${assetId}/${variant}`;
 }
 

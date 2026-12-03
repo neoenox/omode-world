@@ -49,12 +49,13 @@ export function LoginPage() {
           Family Museum
         </p>
         <h1 className="text-3xl leading-tight">
-          子どもの作品を、
+          家族の記録が、
           <br />
-          歩いて見られる博物館に。
+          世界になる。
         </h1>
         <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-          絵、工作、写真、ふとした発見。家族の記録を3Dの展示室に飾って、少しずつ育てていきます。
+          絵、工作、写真、ふとした発見。記録を追加するたびに、家と庭のある小さな世界が
+          少しずつ広がっていきます。
         </p>
 
         <Card className="mt-8 p-6">

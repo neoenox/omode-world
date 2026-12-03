@@ -22,6 +22,7 @@ export function registerMuseumRoutes(router: Router): void {
       name: body.name,
       themeId: body.themeId,
       defaultViewMode: body.defaultViewMode,
+      storeOriginals: body.storeOriginals,
       now: nowIso(),
     });
 
