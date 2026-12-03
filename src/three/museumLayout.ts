@@ -42,8 +42,11 @@ export const MUSEUM_LAYOUT: Record<string, RoomLayout> = {
     width: 12,
     depth: 9,
     height: 3.4,
-    // 北側は小さな美術館の壁が覆うため、開口として扱う（壁を生成しない）
-    doors: [{ side: "n", at: 0, width: 12 }],
+    // 北側は小さな美術館、西側は思い出の展示室の壁が覆うため、開口として扱う
+    doors: [
+      { side: "n", at: 0, width: 12 },
+      { side: "w", at: 0, width: 9 },
+    ],
     fixtures: [
       { type: "rug", x: 0, z: 0.8, width: 4.2, depth: 2.8, height: 0.02 },
       { type: "desk", x: -3.9, z: -2.9, width: 1.8, depth: 0.8, height: 1.0 },
@@ -63,6 +66,22 @@ export const MUSEUM_LAYOUT: Record<string, RoomLayout> = {
     floorColor: "#6b5039",
     wallColor: "#f1eae0",
     ceilingColor: "#e3d8c8",
+  },
+  room_memory: {
+    roomType: "room_memory",
+    center: [-13, 0],
+    width: 14,
+    depth: 10,
+    height: 3.6,
+    // 東側（エントランス）から入る。西壁は思い出の写真を並べる
+    doors: [{ side: "e", at: 0, width: 3.4 }],
+    fixtures: [
+      { type: "bench", x: -13, z: 0, width: 2.6, depth: 0.7, height: 0.45 },
+      { type: "rug", x: -13, z: 0, width: 3.6, depth: 2.6, height: 0.02 },
+    ],
+    floorColor: "#6f5540",
+    wallColor: "#f2ebe1",
+    ceilingColor: "#e4d9c9",
   },
 };
 

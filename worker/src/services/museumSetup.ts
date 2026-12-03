@@ -62,7 +62,8 @@ const ROOM_SPECS: readonly RoomSpec[] = [
     slotPrefix: "mem",
     displayType: "panel",
     y: 1.5,
-    walls: [2, 2, 2, 2],
+    // 東壁は入口にするためスロットを置かない
+    walls: [2, 2, 0, 2],
   },
 ];
 

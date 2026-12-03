@@ -89,34 +89,19 @@ export function MuseumTopPage() {
         title={museum.name}
         description="家族の作品が、展示室で待っています。"
         actions={
-          <Link to="/settings" className={buttonClass("ghost")}>
-            設定
-          </Link>
+          <nav className="flex items-center gap-1">
+            <Link to="/timeline" className={buttonClass("ghost")}>
+              年表
+            </Link>
+            <Link to="/rooms" className={buttonClass("ghost")}>
+              展示室
+            </Link>
+            <Link to="/settings" className={buttonClass("ghost")}>
+              設定
+            </Link>
+          </nav>
         }
       />
-
-      {unlocked.length > 0 && !dismissed ? (
-        <Card className="mt-6 border-clay/40 bg-clay-soft p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">Unlocked</p>
-              <p className="mt-1 font-display text-lg">新しい展示室が開放されました</p>
-              <p className="mt-1 text-sm text-ink-soft">{unlocked.join("、")}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setDismissed(true)}
-              aria-label="閉じる"
-              className="rounded-full px-2 py-1 text-sm text-ink-soft hover:bg-black/5"
-            >
-              ×
-            </button>
-          </div>
-          <Link to="/museum" className={`${buttonClass("secondary")} mt-4`}>
-            見に行く
-          </Link>
-        </Card>
-      ) : null}
 
       <section className="mt-8">
         <Card className="relative overflow-hidden p-8 sm:p-10">
@@ -192,6 +177,28 @@ export function MuseumTopPage() {
             </div>
           </Card>
         </section>
+      ) : null}
+
+      {unlocked.length > 0 && !dismissed ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-5 backdrop-blur-sm">
+          <div className="animate-rise w-full max-w-md rounded-3xl border border-line bg-paper-raised p-8 text-center shadow-2xl">
+            <p className="text-xs font-medium tracking-[0.22em] text-clay uppercase">Unlocked</p>
+            <h2 className="mt-3 font-display text-2xl leading-snug">
+              新しい展示室が
+              <br />
+              ひらきました
+            </h2>
+            <p className="mt-3 text-sm text-ink-soft">{unlocked.join("、")}</p>
+            <div className="mt-7 flex justify-center gap-3">
+              <Link to="/museum" className={buttonClass("primary")}>
+                見に行く
+              </Link>
+              <button type="button" onClick={() => setDismissed(true)} className={buttonClass("ghost")}>
+                あとで
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </main>
   );

@@ -12,6 +12,8 @@ import { SetupPage } from "@/pages/SetupPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { ExhibitNewPage } from "@/pages/ExhibitNewPage";
 import { ExhibitsPage } from "@/pages/ExhibitsPage";
+import { TimelinePage } from "@/pages/TimelinePage";
+import { RoomsPage } from "@/pages/RoomsPage";
 import { buttonClass, Card } from "@/components/common/ui";
 
 function RootLayout() {
@@ -78,6 +80,22 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <SettingsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "timeline",
+        element: (
+          <RequireAuth>
+            <TimelinePage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "rooms",
+        element: (
+          <RequireAuth>
+            <RoomsPage />
           </RequireAuth>
         ),
       },
