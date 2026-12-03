@@ -26,10 +26,10 @@ Pages は使いません。静的配信と API を別オリジンにすると `S
 npm install
 Copy-Item .dev.vars.example .dev.vars   # 秘密情報を書く（commit しない）
 npm run db:migrate:local                # D1 にマイグレーションを適用
-npm run dev                             # Vite (5173) + Workers (8787)
+npm run dev                             # Vite (5180) + Workers (8787)
 ```
 
-`http://localhost:5173` を開きます。Vite が `/api` を `127.0.0.1:8787` へプロキシします。
+`http://localhost:5180` を開きます。Vite が `/api` を `127.0.0.1:8787` へプロキシします。
 
 ### 開発用ログイン
 
@@ -41,7 +41,7 @@ npm run dev                             # Vite (5173) + Workers (8787)
 ### Google OAuth の設定
 
 1. Google Cloud Console で OAuth クライアント ID（Web アプリケーション）を作成する
-2. 承認済みのリダイレクト URI に `http://localhost:5173/api/auth/callback` を追加する
+2. 承認済みのリダイレクト URI に `http://localhost:5180/api/auth/callback` を追加する
 3. `.dev.vars` に `GOOGLE_CLIENT_ID` と `GOOGLE_CLIENT_SECRET` を書く
 4. `SESSION_PEPPER` にランダムな文字列を設定する（本番では必須）
 
