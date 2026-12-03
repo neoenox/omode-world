@@ -57,7 +57,7 @@ export function SettingsPage() {
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={60}
-          className="mt-2 w-full rounded-lg border border-line bg-paper px-4 py-2.5 text-sm outline-none focus:border-clay"
+          className="mt-2 w-full rounded-lg border border-line bg-paper px-4 py-2.5 text-base outline-none focus:border-clay sm:text-sm"
         />
         <button
           type="button"

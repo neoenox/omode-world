@@ -39,7 +39,9 @@ export function MuseumView() {
   const setFocused = useExplorationStore((state) => state.setFocused);
 
   const requested = searchParams.get("mode");
-  const mode: ViewMode = requested === "gallery" || profile.isTouch ? "orbit" : "walk";
+  const [modeOverride, setModeOverride] = useState<ViewMode | null>(null);
+  const mode: ViewMode =
+    modeOverride ?? (requested === "gallery" || profile.isTouch ? "orbit" : "walk");
 
   const [seeding, setSeeding] = useState(false);
   const [seedError, setSeedError] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export function MuseumView() {
             }
           >
             <MuseumCanvas
+              key={mode}
               scene={sceneQuery.data}
               mode={mode}
               focusedId={focusedId}
@@ -105,13 +108,33 @@ export function MuseumView() {
         )}
       </div>
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4 sm:p-6">
-        <div className="pointer-events-auto rounded-full bg-black/35 px-4 py-1.5 text-xs tracking-[0.15em] text-paper/80 uppercase backdrop-blur">
-          {mode === "walk" ? "一人称探索" : "鑑賞モード"}
+      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:p-6">
+        <div className="pointer-events-auto flex items-center gap-2">
+          <span className="rounded-full bg-black/35 px-4 py-2 text-xs tracking-[0.15em] text-paper/80 uppercase backdrop-blur">
+            {mode === "walk" ? "一人称探索" : "鑑賞モード"}
+          </span>
+
+          {!profile.isTouch ? (
+            <div className="flex overflow-hidden rounded-full bg-black/35 p-0.5 backdrop-blur">
+              {(["walk", "orbit"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setModeOverride(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs transition ${
+                    mode === value ? "bg-paper text-ink" : "text-paper/70 hover:text-paper"
+                  }`}
+                >
+                  {value === "walk" ? "歩く" : "見渡す"}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
+
         <Link
           to="/"
-          className="pointer-events-auto rounded-full bg-black/35 px-4 py-1.5 text-xs text-paper/80 backdrop-blur transition hover:bg-black/50 hover:text-paper"
+          className="pointer-events-auto rounded-full bg-black/35 px-4 py-2 text-xs text-paper/80 backdrop-blur transition hover:bg-black/50 hover:text-paper"
         >
           退出する
         </Link>

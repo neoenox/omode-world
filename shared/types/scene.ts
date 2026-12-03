@@ -33,6 +33,8 @@ export interface MuseumScene {
 }
 
 export interface ExhibitDetail extends SceneExhibit {
+  childId: string | null;
+  audioUrl: string | null;
   description: string | null;
   childComment: string | null;
   parentComment: string | null;

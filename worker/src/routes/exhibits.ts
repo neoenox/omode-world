@@ -113,9 +113,12 @@ export function registerExhibitRoutes(router: Router): void {
       `SELECT e.id, e.title, c.category_key, c.name AS category_name, e.event_date, e.child_id,
               ch.birth_date, e.description, e.child_comment, e.parent_comment, e.version,
               (SELECT m.id FROM media_assets m
-                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
+                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready' AND m.media_type = 'image'
                 ORDER BY CASE m.role WHEN 'hero' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, m.sort_order
-                LIMIT 1) AS thumb_id
+                LIMIT 1) AS thumb_id,
+              (SELECT m.id FROM media_assets m
+                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready' AND m.media_type = 'audio'
+                ORDER BY m.created_at LIMIT 1) AS audio_id
          FROM exhibits e
          JOIN categories c ON c.id = e.category_id
          LEFT JOIN children ch ON ch.id = e.child_id
@@ -143,6 +146,7 @@ export function registerExhibitRoutes(router: Router): void {
         description: row.description,
         childComment: row.child_comment,
         parentComment: row.parent_comment,
+        audioUrl: row.audio_id ? `/api/media/${String(row.audio_id)}/content` : null,
         version: row.version,
       },
       { headers: { etag: `"v${row.version}"` } },

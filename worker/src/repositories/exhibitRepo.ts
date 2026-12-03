@@ -16,7 +16,7 @@ const SELECT_COLUMNS = `
   e.id, e.title, c.category_key, c.name AS category_name, e.event_date, e.child_id,
   ch.birth_date,
   (SELECT m.id FROM media_assets m
-    WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
+    WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready' AND m.media_type = 'image'
     ORDER BY CASE m.role WHEN 'hero' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, m.sort_order, m.created_at
     LIMIT 1) AS thumb_id
 `;

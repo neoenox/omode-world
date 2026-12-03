@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function buttonClass(variant: "primary" | "secondary" | "ghost" = "primary"): string {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
+    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 sm:py-2.5";
 
   if (variant === "secondary") {
     return `${base} border border-line bg-paper-raised text-ink hover:border-ink-faint`;

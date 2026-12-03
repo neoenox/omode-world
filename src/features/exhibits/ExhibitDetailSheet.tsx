@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api/client";
 import type { ExhibitDetail } from "@shared/types/api";
@@ -79,6 +80,12 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
               <p className="mt-5 text-sm leading-relaxed text-ink-soft">{query.data.description}</p>
             ) : null}
 
+            {query.data.audioUrl ? (
+              <audio controls src={query.data.audioUrl} className="mt-5 w-full">
+                お使いのブラウザは音声再生に対応していません。
+              </audio>
+            ) : null}
+
             {query.data.childComment ? (
               <blockquote className="mt-5 border-l-2 border-clay pl-4 text-sm leading-relaxed">
                 {query.data.childComment}
@@ -96,6 +103,12 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
               <button type="button" onClick={onClose} className={buttonClass("secondary")}>
                 閉じる
               </button>
+
+              {allowDelete ? (
+                <Link to={`/exhibits/${id}/edit`} className={buttonClass("secondary")}>
+                  編集する
+                </Link>
+              ) : null}
 
               {allowDelete ? (
                 confirming ? (

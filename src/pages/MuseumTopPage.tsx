@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
+import { useDeviceProfile } from "@/hooks/useDeviceProfile";
 import { api } from "@/services/api/client";
 import type { MuseumSummary, UnlockStatus } from "@shared/types/api";
 import { buttonClass, Card, PageHeader, Spinner } from "@/components/common/ui";
@@ -47,6 +48,7 @@ function ExhibitTile({ exhibit }: { exhibit: MuseumSummary["recentExhibits"][num
 
 export function MuseumTopPage() {
   const location = useLocation();
+  const profile = useDeviceProfile();
   const unlocked = ((location.state as { unlocked?: string[] } | null)?.unlocked ?? []).filter(Boolean);
   const [dismissed, setDismissed] = useState(false);
 
@@ -89,7 +91,7 @@ export function MuseumTopPage() {
         title={museum.name}
         description="家族の作品が、展示室で待っています。"
         actions={
-          <nav className="flex items-center gap-1">
+          <nav className="hidden items-center gap-1 md:flex">
             <Link to="/timeline" className={buttonClass("ghost")}>
               年表
             </Link>
@@ -114,12 +116,20 @@ export function MuseumTopPage() {
               一人称視点で歩き、作品の前で立ち止まって、その日のことを思い出せます。
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/museum" className={buttonClass("primary")}>
-                3Dで歩く
-              </Link>
-              <Link to="/museum?mode=gallery" className={buttonClass("secondary")}>
-                見渡す
-              </Link>
+              {profile.isTouch ? (
+                <Link to="/museum" className={buttonClass("primary")}>
+                  3Dで見る
+                </Link>
+              ) : (
+                <>
+                  <Link to="/museum" className={buttonClass("primary")}>
+                    3Dで歩く
+                  </Link>
+                  <Link to="/museum?mode=gallery" className={buttonClass("secondary")}>
+                    見渡す
+                  </Link>
+                </>
+              )}
             </div>
           </div>
           <div
@@ -129,7 +139,7 @@ export function MuseumTopPage() {
         </Card>
       </section>
 
-      <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
         <Stat label="展示物" value={museum.exhibitCount} unit="点" />
         <Stat label="展示室" value={museum.unlockedRoomCount} unit="室" />
         <Stat label="全展示室" value={museum.roomCount} unit="室" />

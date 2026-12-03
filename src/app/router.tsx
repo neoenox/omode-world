@@ -1,4 +1,5 @@
-import { createBrowserRouter, Link, Outlet } from "react-router";
+import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
+import { BottomNav, shouldHideNav } from "@/components/common/BottomNav";
 import { RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/pages/LoginPage";
 import { MuseumTopPage } from "@/pages/MuseumTopPage";
@@ -12,14 +13,19 @@ import { SetupPage } from "@/pages/SetupPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { ExhibitNewPage } from "@/pages/ExhibitNewPage";
 import { ExhibitsPage } from "@/pages/ExhibitsPage";
+import { EditExhibitPage } from "@/pages/EditExhibitPage";
 import { TimelinePage } from "@/pages/TimelinePage";
 import { RoomsPage } from "@/pages/RoomsPage";
 import { buttonClass, Card } from "@/components/common/ui";
 
 function RootLayout() {
+  const location = useLocation();
+  const hideNav = shouldHideNav(location.pathname);
+
   return (
-    <div className="min-h-dvh">
+    <div className={hideNav ? "min-h-dvh" : "min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"}>
       <Outlet />
+      <BottomNav />
     </div>
   );
 }
@@ -104,6 +110,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <ExhibitsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "exhibits/:id/edit",
+        element: (
+          <RequireAuth>
+            <EditExhibitPage />
           </RequireAuth>
         ),
       },

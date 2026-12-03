@@ -56,12 +56,12 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   }
 }
 
-async function putBinary(path: string, body: Blob): Promise<void> {
+async function putBinary(path: string, body: Blob, contentType: string): Promise<void> {
   const response = await fetch(path, {
     method: "PUT",
     body,
     credentials: "same-origin",
-    headers: { "content-type": "image/webp" },
+    headers: { "content-type": contentType },
   });
 
   if (!response.ok) {
@@ -88,8 +88,8 @@ export async function uploadImage(
     fileName: file.name.slice(0, 120),
   });
 
-  await putBinary(`/api/media/upload/${started.uploadId}?variant=original`, prepared.original);
-  await putBinary(`/api/media/upload/${started.uploadId}?variant=thumb`, prepared.thumb);
+  await putBinary(`/api/media/upload/${started.uploadId}?variant=original`, prepared.original, "image/webp");
+  await putBinary(`/api/media/upload/${started.uploadId}?variant=thumb`, prepared.thumb, "image/webp");
 
   onProgress?.("complete");
   await postJson("/api/media/complete", {
@@ -99,4 +99,22 @@ export async function uploadImage(
   });
 
   return { mediaId: started.uploadId, width: prepared.width, height: prepared.height };
+}
+export async function uploadAudio(
+  blob: Blob,
+  durationMs: number,
+): Promise<{ mediaId: string }> {
+  const contentType = blob.type || "audio/webm";
+  const started = await postJson<{ uploadId: string }>("/api/media/upload", {
+    mediaType: "audio",
+    contentType,
+  });
+
+  await putBinary(`/api/media/upload/${started.uploadId}`, blob, contentType);
+  await postJson("/api/media/complete", {
+    uploadId: started.uploadId,
+    durationMs: Math.round(durationMs),
+  });
+
+  return { mediaId: started.uploadId };
 }

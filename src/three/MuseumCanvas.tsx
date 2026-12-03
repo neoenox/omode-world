@@ -37,6 +37,10 @@ function SceneProbe() {
         camera: camera.position.toArray(),
         rotation: [camera.rotation.x, camera.rotation.y, camera.rotation.z],
         frames,
+        project: (x: number, y: number, z: number) => {
+          const vector = new THREE.Vector3(x, y, z).project(camera);
+          return [((vector.x + 1) / 2) * window.innerWidth, ((1 - vector.y) / 2) * window.innerHeight];
+        },
       };
     };
     return () => {
@@ -82,10 +86,10 @@ export function MuseumCanvas({ scene, mode, focusedId, onSelect, shadows, maxDpr
       shadows={shadows}
       dpr={[1, maxDpr]}
       camera={{
-        fov: 68,
+        fov: 70,
         near: 0.05,
         far: 90,
-        position: mode === "walk" ? [0, 1.65, 2.6] : [0, 2.5, -6.6],
+        position: mode === "walk" ? [0, 1.65, 2.6] : [4.6, 3.1, -5.2],
       }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       onCreated={({ scene: threeScene }) => {
@@ -117,12 +121,17 @@ export function MuseumCanvas({ scene, mode, focusedId, onSelect, shadows, maxDpr
         <PlayerControls colliders={colliders} interactables={interactables} />
       ) : (
         <OrbitControls
-          target={[0, 1.5, -12]}
+          target={[-0.5, 1.4, -11.5]}
           enablePan={false}
+          enableDamping
+          dampingFactor={0.08}
+          rotateSpeed={0.55}
+          zoomSpeed={0.7}
           minDistance={1.2}
-          maxDistance={7.5}
+          maxDistance={9}
           maxPolarAngle={Math.PI * 0.62}
           minPolarAngle={Math.PI * 0.18}
+          touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         />
       )}
     </Canvas>

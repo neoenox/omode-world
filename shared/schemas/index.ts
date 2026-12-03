@@ -40,6 +40,7 @@ export const exhibitCreateSchema = z.strictObject({
   childComment: z.string().max(2000).nullish(),
   parentComment: z.string().max(4000).nullish(),
   mediaIds: z.array(ulid).max(4).optional(),
+  audioMediaId: ulid.nullish(),
 });
 
 export const exhibitUpdateSchema = exhibitCreateSchema

@@ -33,7 +33,7 @@ export function registerSceneRoutes(router: Router): void {
               e.id AS exhibit_id, e.title, e.event_date,
               c.category_key, c.name AS category_name, ch.birth_date,
               (SELECT m.id FROM media_assets m
-                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
+                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready' AND m.media_type = 'image'
                 ORDER BY CASE m.role WHEN 'hero' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, m.sort_order
                 LIMIT 1) AS thumb_id
          FROM rooms r

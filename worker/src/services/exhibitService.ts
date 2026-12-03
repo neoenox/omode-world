@@ -51,7 +51,8 @@ export async function createExhibit(
 
   const childId = await resolveChildId(env, museumId, input.childId);
   const mediaIds = input.mediaIds ?? [];
-  await assertMediaAttachable(env, museumId, mediaIds);
+  const audioId = input.audioMediaId ?? null;
+  await assertMediaAttachable(env, museumId, [...mediaIds, ...(audioId ? [audioId] : [])]);
 
   let ageDays: number | null = null;
   if (childId) {
@@ -88,6 +89,15 @@ export async function createExhibit(
           WHERE id = ? AND museum_id = ?`,
       ).bind(input.id, index === 0 ? "hero" : "gallery", index, now, mediaId, museumId),
     ),
+    ...(audioId
+      ? [
+          env.DB.prepare(
+            `UPDATE media_assets
+                SET exhibit_id = ?, role = 'audio_comment', sort_order = 0, updated_at = ?
+              WHERE id = ? AND museum_id = ?`,
+          ).bind(input.id, now, audioId, museumId),
+        ]
+      : []),
   ];
 
   await env.DB.batch(statements);

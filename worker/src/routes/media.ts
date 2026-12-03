@@ -115,6 +115,23 @@ export function registerMediaRoutes(router: Router): void {
     const body = mediaCompleteSchema.parse(await readJson(ctx.request));
     const now = nowIso();
 
+    const pending = await ctx.env.DB.prepare(
+      `SELECT object_key, file_size FROM media_assets
+        WHERE museum_id = ? AND id = ? AND status = 'pending' AND deleted_at IS NULL`,
+    )
+      .bind(museumId, body.uploadId)
+      .first<{ object_key: string; file_size: number }>();
+
+    if (!pending) {
+      throw new HttpError(404, "NOT_FOUND", "アップロードが見つかりません");
+    }
+
+    // 本体が R2 に無いまま ready にしない（孤児レコード防止）
+    const stored = await ctx.env.MEDIA.head(pending.object_key);
+    if (!stored || pending.file_size <= 1) {
+      throw new HttpError(422, "VALIDATION_ERROR", "ファイルがアップロードされていません");
+    }
+
     const result = await ctx.env.DB.prepare(
       `UPDATE media_assets
           SET status = 'ready', width = COALESCE(?, width), height = COALESCE(?, height),
