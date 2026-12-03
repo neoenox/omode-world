@@ -1,0 +1,97 @@
+# おもいでミュージアム
+
+子どもの絵、工作、写真、発見、言葉を「展示物」として保存し、3Dの博物館で歩いて鑑賞できる家族向けWebアプリ。
+
+- 仕様書: [`docs/spec-v1.1.md`](docs/spec-v1.1.md)
+- レビュー記録: [`docs/spec-review-v1.0.md`](docs/spec-review-v1.0.md)
+
+## 技術構成
+
+| 層 | 採用技術 |
+|---|---|
+| フロントエンド | React 19 / TypeScript / Vite / React Router / Tailwind CSS v4 |
+| 3D | Three.js / React Three Fiber / Drei（Phase 2 から） |
+| サーバー状態 | TanStack Query |
+| API・配信 | Cloudflare Workers + Static Assets（同一オリジン） |
+| DB | Cloudflare D1 |
+| ファイル | Cloudflare R2 |
+| 認証 | Google OAuth 2.0 + PKCE、D1 セッション |
+| テスト | Vitest |
+
+Pages は使いません。静的配信と API を別オリジンにすると `SameSite` Cookie が送信されず、`__Host-` プレフィックスも使えないためです（§7-1）。
+
+## セットアップ
+
+```powershell
+npm install
+Copy-Item .dev.vars.example .dev.vars   # 秘密情報を書く（commit しない）
+npm run db:migrate:local                # D1 にマイグレーションを適用
+npm run dev                             # Vite (5173) + Workers (8787)
+```
+
+`http://localhost:5173` を開きます。Vite が `/api` を `127.0.0.1:8787` へプロキシします。
+
+### 開発用ログイン
+
+`wrangler.jsonc` の `ALLOW_DEV_LOGIN=true` かつ `ENVIRONMENT !== "production"` のときだけ、
+`POST /api/auth/dev-login` が有効になります。ログイン画面の「開発用ログイン」から使えます。
+
+本番では `ALLOW_DEV_LOGIN=false` にしてください。エンドポイント自体が 404 を返します。
+
+### Google OAuth の設定
+
+1. Google Cloud Console で OAuth クライアント ID（Web アプリケーション）を作成する
+2. 承認済みのリダイレクト URI に `http://localhost:5173/api/auth/callback` を追加する
+3. `.dev.vars` に `GOOGLE_CLIENT_ID` と `GOOGLE_CLIENT_SECRET` を書く
+4. `SESSION_PEPPER` にランダムな文字列を設定する（本番では必須）
+
+本番は `wrangler secret put GOOGLE_CLIENT_SECRET --env production` で登録します。
+
+## スクリプト
+
+| コマンド | 内容 |
+|---|---|
+| `npm run dev` | Vite と Workers を同時に起動 |
+| `npm run dev:web` / `npm run dev:api` | 個別に起動 |
+| `npm run build` | フロントエンドを `dist/` にビルド |
+| `npm run preview` | ビルドして Workers で配信（本番に近い形） |
+| `npm run typecheck` | フロントと Worker の型チェック |
+| `npm test` | Vitest |
+| `npm run db:migrate:local` | ローカル D1 にマイグレーション適用 |
+| `npm run db:migrate:remote` | 本番 D1 に適用（`docs/runbook-migrations.md` 参照） |
+
+## ディレクトリ
+
+```text
+src/          画面・フック・3D（Phase 2 以降）
+shared/       フロントと Worker で共有する Zod スキーマ・ドメインロジック
+worker/       API（routes → services → repositories）
+worker/migrations/  D1 マイグレーション（前進のみ）
+docs/         仕様書・レビュー・運用手順
+```
+
+### 設計上の約束
+
+- リポジトリ層は `museumId` を引数必須にする。`findById(id)` を作らない（IDOR 防止）。
+- 表示用の日付（`event_date` / `birth_date`）は `YYYY-MM-DD` の文字列のまま扱い、タイムゾーン変換しない。
+- 年齢は保存せず、`birth_date` と `event_date` から `shared/domain/age.ts` で算出する。
+- アンロック条件は `shared/domain/unlockRules.ts` に集約し、判定はサーバーで行う。
+- メディアは Worker 経由で配信し、署名付きURLは配布用途のみに使う。
+
+## 実装状況
+
+| Phase | 状態 |
+|---|---|
+| 1. 基盤構築 | 実装済み（認証・D1/R2・セキュリティヘッダ・主要画面） |
+| 2. 3D博物館 | 未着手 |
+| 3. 展示物管理 | 未着手（API は一覧・詳細のみ） |
+| 4. アンロック・成長 | 判定ロジックと API は実装済み、UI は未着手 |
+| 5. スマートフォン対応 | 未着手（レスポンシブの基礎のみ） |
+| 6. データ保護 | 未着手 |
+
+## セキュリティ
+
+- 認証 Cookie は本番で `__Host-sess`（`HttpOnly; Secure; SameSite=Lax`）。http のローカル開発のみ `sess` に切り替わる。
+- 変更系 API は `Origin` を検証する。
+- CSP・HSTS・`nosniff`・`Referrer-Policy: no-referrer` を全レスポンスに付与する。
+- 他者のリソースは 403 ではなく 404 を返して存在を秘匿する。

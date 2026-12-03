@@ -1,0 +1,89 @@
+import { createBrowserRouter, Link, Outlet } from "react-router";
+import { RequireAuth } from "@/features/auth/guards";
+import { LoginPage } from "@/pages/LoginPage";
+import { MuseumTopPage } from "@/pages/MuseumTopPage";
+import { MuseumPage } from "@/pages/MuseumPage";
+import { SetupPage } from "@/pages/SetupPage";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { ExhibitNewPage, ExhibitsPage } from "@/pages/PlaceholderPages";
+import { buttonClass, Card } from "@/components/common/ui";
+
+function RootLayout() {
+  return (
+    <div className="min-h-dvh">
+      <Outlet />
+    </div>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <main className="mx-auto max-w-xl px-5 py-16">
+      <Card className="p-8">
+        <h1 className="text-2xl">ページが見つかりません</h1>
+        <Link to="/" className={`${buttonClass("primary")} mt-6`}>
+          トップへ戻る
+        </Link>
+      </Card>
+    </main>
+  );
+}
+
+export const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <RootLayout />,
+    children: [
+      {
+        index: true,
+        element: (
+          <RequireAuth>
+            <MuseumTopPage />
+          </RequireAuth>
+        ),
+      },
+      { path: "login", element: <LoginPage /> },
+      {
+        path: "museum",
+        element: (
+          <RequireAuth>
+            <MuseumPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "setup",
+        element: (
+          <RequireAuth>
+            <SetupPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "settings",
+        element: (
+          <RequireAuth>
+            <SettingsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "exhibits",
+        element: (
+          <RequireAuth>
+            <ExhibitsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "exhibits/new",
+        element: (
+          <RequireAuth>
+            <ExhibitNewPage />
+          </RequireAuth>
+        ),
+      },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+]);

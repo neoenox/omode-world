@@ -1,0 +1,12 @@
+# ローカル開発用の秘密情報。このファイルは commit しない。
+# 値は `wrangler dev` 実行時に読み込まれる。
+
+# Google OAuth（Phase 1 後半で設定する）
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# セッショントークンのハッシュに混ぜる任意の文字列（本番では必ず設定する）
+SESSION_PEPPER=local-development-pepper
+
+# 開発専用ログインを有効にする場合は true（wrangler.jsonc の vars でも指定済み）
+ALLOW_DEV_LOGIN=true
