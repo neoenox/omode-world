@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
+import { TIME_PRESETS, type TimeOfDay } from "./timeOfDay";
 import {
   grassTexture,
   patchTexture,
@@ -35,51 +36,71 @@ export function ContactShadow({
   );
 }
 
-export function Sky() {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: {
-          topColor: { value: new THREE.Color("#3d78b8") },
-          midColor: { value: new THREE.Color("#8fbfe4") },
-          horizonColor: { value: new THREE.Color("#ffe3bd") },
-          sunColor: { value: new THREE.Color("#ffd9a6") },
-          sunDirection: { value: new THREE.Vector3(12, 9, 7).normalize() },
+export function Sky({ time = "evening" }: { time?: TimeOfDay }) {
+  const material = useMemo(() => {
+    const preset = TIME_PRESETS[time];
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        topColor: { value: new THREE.Color(preset.sky.top) },
+        midColor: { value: new THREE.Color(preset.sky.mid) },
+        horizonColor: { value: new THREE.Color(preset.sky.horizon) },
+        sunColor: { value: new THREE.Color(preset.sky.sun) },
+        sunDirection: {
+          value: new THREE.Vector3(...preset.sky.sunDirection).normalize(),
         },
-        vertexShader: `
-          varying vec3 vWorldPosition;
-          void main() {
-            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-            vWorldPosition = worldPosition.xyz;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        night: { value: preset.sky.night },
+      },
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        void main() {
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 horizonColor;
+        uniform vec3 sunColor;
+        uniform vec3 sunDirection;
+        uniform float night;
+        varying vec3 vWorldPosition;
+
+        float hash(vec3 p) {
+          return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldPosition);
+          float h = clamp(dir.y, -1.0, 1.0);
+          vec3 sky = mix(horizonColor, midColor, smoothstep(-0.02, 0.3, h));
+          sky = mix(sky, topColor, smoothstep(0.24, 0.82, h));
+
+          float sun = max(dot(dir, normalize(sunDirection)), 0.0);
+          sky += sunColor * pow(sun, 320.0) * (1.0 + night * 1.2);
+          sky += sunColor * pow(sun, 9.0) * (0.16 - night * 0.1);
+
+          // 地平線の霞
+          sky = mix(sky, vec3(1.0, 0.94, 0.85), smoothstep(0.12, -0.06, h) * 0.35 * (1.0 - night));
+
+          // 夜の星
+          if (night > 0.5) {
+            vec3 cell = floor(dir * 320.0);
+            float rnd = hash(cell);
+            float star = smoothstep(0.9962, 1.0, rnd) * smoothstep(0.03, 0.26, h);
+            float twinkle = 0.7 + 0.3 * sin(hash(cell + 3.1) * 40.0);
+            sky += vec3(0.86, 0.92, 1.0) * star * 1.5 * twinkle;
           }
-        `,
-        fragmentShader: `
-          uniform vec3 topColor;
-          uniform vec3 midColor;
-          uniform vec3 horizonColor;
-          uniform vec3 sunColor;
-          uniform vec3 sunDirection;
-          varying vec3 vWorldPosition;
-          void main() {
-            vec3 dir = normalize(vWorldPosition);
-            float h = clamp(dir.y, -1.0, 1.0);
-            vec3 sky = mix(horizonColor, midColor, smoothstep(-0.02, 0.3, h));
-            sky = mix(sky, topColor, smoothstep(0.24, 0.82, h));
-            float sun = max(dot(dir, normalize(sunDirection)), 0.0);
-            sky += sunColor * pow(sun, 320.0) * 2.2;
-            sky += sunColor * pow(sun, 9.0) * 0.16;
-            // 地平線の霞
-            sky = mix(sky, vec3(1.0, 0.94, 0.85), smoothstep(0.12, -0.06, h) * 0.35);
-            gl_FragColor = vec4(sky, 1.0);
-          }
-        `,
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false,
-      }),
-    [],
-  );
+
+          gl_FragColor = vec4(sky, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+  }, [time]);
 
   return (
     <mesh material={material}>

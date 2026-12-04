@@ -14,6 +14,7 @@ import {
   Tree,
 } from "./decor";
 import { DistantTrees, GardenProps } from "./scenery";
+import { TIME_PRESETS, type TimeOfDay } from "./timeOfDay";
 import type { QualityTier } from "../deviceProfile";
 
 interface WorldSceneProps {
@@ -23,6 +24,7 @@ interface WorldSceneProps {
   focusedId?: string | null;
   onSelect?: (memoryId: string) => void;
   tier?: QualityTier;
+  time?: TimeOfDay;
 }
 
 function WorldObjectView({
@@ -312,6 +314,7 @@ export function WorldScene({
   focusedId = null,
   onSelect,
   tier = "B",
+  time = "evening",
 }: WorldSceneProps) {
   const isHome = areaKey === "home" || areaKey === "garden";
   const visibleAreas = isHome ? new Set(["home", "garden"]) : new Set([areaKey]);
@@ -319,7 +322,7 @@ export function WorldScene({
 
   return (
     <>
-      <Sky />
+      <Sky time={time} />
       <Ground areaKey={areaKey} grassCount={grassCount} />
       {isHome ? (
         <>
@@ -343,11 +346,17 @@ export function WorldScene({
         />
       ))}
 
-      <hemisphereLight args={["#dbeaff", "#7f8f5f", 1.0]} />
+      <hemisphereLight
+        args={[
+          TIME_PRESETS[time].hemisphere.sky,
+          TIME_PRESETS[time].hemisphere.ground,
+          TIME_PRESETS[time].hemisphere.intensity,
+        ]}
+      />
       <directionalLight
-        position={[12, 15, 7]}
-        intensity={2.4}
-        color="#ffe2b5"
+        position={TIME_PRESETS[time].light.position}
+        intensity={TIME_PRESETS[time].light.intensity}
+        color={TIME_PRESETS[time].light.color}
         castShadow
         shadow-mapSize={[1536, 1536]}
         shadow-camera-left={-24}
@@ -356,7 +365,7 @@ export function WorldScene({
         shadow-camera-bottom={-24}
         shadow-bias={-0.0006}
       />
-      <ambientLight intensity={0.2} />
+      <ambientLight intensity={TIME_PRESETS[time].ambient} />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { buttonClass, Card, PageHeader, RecordThumb, SectionLabel, Spinner } fro
 import { useDeviceProfile } from "@/hooks/useDeviceProfile";
 import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 import { OBJECT_LABELS, type ObjectType } from "@shared/domain/world";
+import { useWorldPrefs } from "@/stores/worldPrefs";
 
 const WorldPreview = lazy(() =>
   import("@/three/world/WorldPreview").then((module) => ({ default: module.WorldPreview })),
@@ -23,6 +24,7 @@ export function HomePage() {
   const [dismissed, setDismissed] = useState(false);
   const [changesDismissed, setChangesDismissed] = useState(false);
   const [selectedMemory, setSelectedMemory] = useState<string | null>(null);
+  const time = useWorldPrefs((state) => state.time);
 
   const worldQuery = useQuery({
     queryKey: ["world"],
@@ -98,7 +100,7 @@ export function HomePage() {
         <div className="bezel relative overflow-hidden rounded-2xl border border-line bg-[#0f131b]">
           <div className="h-[15rem] w-full sm:h-[24rem]">
             <Suspense fallback={<div className="size-full bg-gradient-to-b from-[#18202c] to-[#0e1219]" />}>
-              <WorldPreview world={world} tier={profile.tier} />
+              <WorldPreview world={world} tier={profile.tier} time={time} />
             </Suspense>
           </div>
 

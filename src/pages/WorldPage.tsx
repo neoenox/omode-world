@@ -8,6 +8,9 @@ import { useDeviceProfile } from "@/hooks/useDeviceProfile";
 import { buttonClass, Spinner } from "@/components/common/ui";
 import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 import type { WorldMode } from "@/three/world/WorldCanvas";
+import { useWorldAmbient } from "@/three/controls/ambient";
+import { useWorldPrefs } from "@/stores/worldPrefs";
+import { TIME_PRESETS, type TimeOfDay } from "@/three/world/timeOfDay";
 
 const WorldCanvas = lazy(() =>
   import("@/three/world/WorldCanvas").then((module) => ({ default: module.WorldCanvas })),
@@ -47,18 +50,12 @@ export function WorldPage() {
   const [modeOverride, setModeOverride] = useState<WorldMode | null>(null);
   const [areaKey, setAreaKey] = useState<string>(searchParams.get("area") ?? "home");
   const [lockFailed, setLockFailed] = useState(false);
-  const [sound, setSound] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return window.localStorage.getItem("omode:sound") !== "off";
-  });
+  const sound = useWorldPrefs((state) => state.sound);
+  const setSound = useWorldPrefs((state) => state.setSound);
+  const time = useWorldPrefs((state) => state.time);
+  const setTime = useWorldPrefs((state) => state.setTime);
 
-  const toggleSound = () => {
-    setSound((current) => {
-      const next = !current;
-      window.localStorage.setItem("omode:sound", next ? "on" : "off");
-      return next;
-    });
-  };
+  useWorldAmbient({ enabled: sound, areaKey, time });
   const mode: WorldMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
@@ -101,6 +98,7 @@ export function WorldPage() {
               fallback={lockFailed}
               onLockFailed={() => setLockFailed(true)}
               sound={sound}
+              time={time}
               focusedId={focusedId}
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}
@@ -135,9 +133,24 @@ export function WorldPage() {
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
+          <div className="flex overflow-hidden rounded-full bg-black/35 p-0.5 ring-1 ring-white/10 backdrop-blur">
+            {(Object.keys(TIME_PRESETS) as TimeOfDay[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTime(key)}
+                aria-pressed={time === key}
+                className={`rounded-full px-2.5 py-1 text-[11px] transition ${
+                  time === key ? "bg-lamp font-medium text-[#1a1206]" : "text-white/70 hover:text-white"
+                }`}
+              >
+                {TIME_PRESETS[key].label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
-            onClick={toggleSound}
+            onClick={() => setSound(!sound)}
             aria-label={sound ? "足音を消す" : "足音を出す"}
             aria-pressed={sound}
             title={sound ? "足音を消す" : "足音を出す"}

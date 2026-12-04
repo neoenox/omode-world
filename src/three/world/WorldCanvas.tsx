@@ -9,6 +9,7 @@ import { AREA_LAYOUT, buildAreaColliders } from "./worldLayout";
 import { setTextureQuality } from "./textures";
 import type { QualityTier } from "../deviceProfile";
 import { PlayerControls, type Interactable } from "../controls/PlayerControls";
+import { TIME_PRESETS, type TimeOfDay } from "./timeOfDay";
 
 export type WorldMode = "walk" | "orbit";
 
@@ -24,6 +25,21 @@ interface WorldCanvasProps {
   fallback?: boolean;
   onLockFailed?: () => void;
   sound?: boolean;
+  time?: TimeOfDay;
+}
+
+/** 時間帯に応じて背景・霧・露出を切り替える。 */
+function TimeEnvironment({ time }: { time: TimeOfDay }) {
+  const { scene, gl } = useThree();
+
+  useEffect(() => {
+    const preset = TIME_PRESETS[time];
+    scene.background = new THREE.Color(preset.background);
+    scene.fog = new THREE.Fog(preset.fog, 38, 100);
+    gl.toneMappingExposure = preset.exposure;
+  }, [scene, gl, time]);
+
+  return null;
 }
 
 function WorldProbe() {
@@ -52,6 +68,7 @@ export function WorldCanvas({
   fallback = false,
   onLockFailed,
   sound = true,
+  time = "evening",
   focusedId,
   onSelect,
   shadows = false,
@@ -89,11 +106,12 @@ export function WorldCanvas({
       }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
       onCreated={({ scene }) => {
-        scene.background = new THREE.Color("#a9cbe6");
-        scene.fog = new THREE.Fog("#f1e3cb", 38, 100);
+        scene.background = new THREE.Color(TIME_PRESETS[time].background);
+        scene.fog = new THREE.Fog(TIME_PRESETS[time].fog, 38, 100);
       }}
     >
       <WorldProbe />
+      <TimeEnvironment time={time} />
       <Suspense fallback={null}>
         {areaKey === "home_interior" ? (
           <InteriorScene objects={world.objects} focusedId={focusedId} onSelect={onSelect} />
@@ -104,6 +122,7 @@ export function WorldCanvas({
             focusedId={focusedId}
             onSelect={onSelect}
             tier={tier}
+            time={time}
           />
         )}
       </Suspense>
