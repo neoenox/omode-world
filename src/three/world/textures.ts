@@ -2,6 +2,15 @@ import * as THREE from "three";
 
 const cache = new Map<string, THREE.Texture>();
 
+/** 端末の性能に応じてテクスチャ解像度を切り替える（描画前に1回呼ぶ）。 */
+let baseSize = 256;
+export function setTextureQuality(size: number): void {
+  baseSize = size;
+}
+export function textureQuality(): number {
+  return baseSize;
+}
+
 function makeTexture(
   key: string,
   size: number,
@@ -43,8 +52,8 @@ function noise(ctx: CanvasRenderingContext2D, size: number, count: number, alpha
 
 export function grassTexture(): THREE.Texture {
   return makeTexture(
-    "grass",
-    256,
+    `grass@${baseSize}`,
+    baseSize,
     (ctx, size) => {
       ctx.fillStyle = "#7d9b62";
       ctx.fillRect(0, 0, size, size);
@@ -66,8 +75,8 @@ export function grassTexture(): THREE.Texture {
 
 export function stoneTexture(): THREE.Texture {
   return makeTexture(
-    "stone",
-    256,
+    `stone@${baseSize}`,
+    baseSize,
     (ctx, size) => {
       ctx.fillStyle = "#cfc3ad";
       ctx.fillRect(0, 0, size, size);
@@ -96,8 +105,8 @@ export function stoneTexture(): THREE.Texture {
 
 export function plasterTexture(): THREE.Texture {
   return makeTexture(
-    "plaster",
-    256,
+    `plaster@${baseSize}`,
+    baseSize,
     (ctx, size) => {
       ctx.fillStyle = "#f1e7d7";
       ctx.fillRect(0, 0, size, size);
@@ -118,8 +127,8 @@ export function plasterTexture(): THREE.Texture {
 
 export function woodTexture(): THREE.Texture {
   return makeTexture(
-    "wood",
-    256,
+    `wood@${baseSize}`,
+    baseSize,
     (ctx, size) => {
       ctx.fillStyle = "#8a6a4f";
       ctx.fillRect(0, 0, size, size);
@@ -139,8 +148,8 @@ export function woodTexture(): THREE.Texture {
 
 export function roofTexture(): THREE.Texture {
   return makeTexture(
-    "roof",
-    256,
+    `roof@${baseSize}`,
+    baseSize,
     (ctx, size) => {
       ctx.fillStyle = "#a4553f";
       ctx.fillRect(0, 0, size, size);
@@ -213,27 +222,80 @@ export function signTexture(title: string): THREE.Texture {
     ctx.strokeRect(10, 10, width - 20, height - 20);
 
     ctx.fillStyle = "#5c4a36";
-    ctx.font = "600 44px serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    const chars = Array.from(title);
-    const lines: string[] = [];
-    let current = "";
-    for (const char of chars) {
-      if (ctx.measureText(current + char).width > width - 80 && current.length > 0) {
-        lines.push(current);
-        current = char;
-      } else {
-        current += char;
+    // 2行に収まるまでフォントを縮める
+    let fontSize = 46;
+    let lines: string[] = [];
+    for (; fontSize >= 20; fontSize -= 2) {
+      ctx.font = `600 ${fontSize}px serif`;
+      const built: string[] = [];
+      let current = "";
+      for (const char of Array.from(title)) {
+        if (ctx.measureText(current + char).width > width - 80 && current.length > 0) {
+          built.push(current);
+          current = char;
+        } else {
+          current += char;
+        }
       }
+      if (current) built.push(current);
+      lines = built;
+      if (built.length <= 2) break;
     }
-    if (current) lines.push(current);
 
     const visible = lines.slice(0, 2);
+    const lineHeight = fontSize * 1.15;
     visible.forEach((line, index) => {
-      const y = height / 2 + (index - (visible.length - 1) / 2) * 52;
+      const y = height / 2 + (index - (visible.length - 1) / 2) * lineHeight;
       ctx.fillText(line, width / 2, y);
     });
   });
+}
+
+/** 水面用。ゆるい波紋の線を描いたタイル。 */
+export function waterTexture(): THREE.Texture {
+  return makeTexture(
+    `water@${baseSize}`,
+    baseSize,
+    (ctx, size) => {
+      ctx.fillStyle = "#8ec4dc";
+      ctx.fillRect(0, 0, size, size);
+      for (let index = 0; index < 26; index += 1) {
+        ctx.strokeStyle = `rgba(255,255,255,${0.08 + Math.random() * 0.16})`;
+        ctx.lineWidth = 1 + Math.random() * 2.5;
+        const y = (index / 26) * size;
+        ctx.beginPath();
+        for (let x = 0; x <= size; x += 8) {
+          const wave = Math.sin((x / size) * Math.PI * 4 + index) * 3.5;
+          if (x === 0) ctx.moveTo(x, y + wave);
+          else ctx.lineTo(x, y + wave);
+        }
+        ctx.stroke();
+      }
+      noise(ctx, size, 120, 0.18, ["#a9d6e8", "#7db8d2"]);
+    },
+    [6, 6],
+  );
+}
+
+/** 滝用。縦に流れる筋。 */
+export function waterfallTexture(): THREE.Texture {
+  return makeTexture(
+    `waterfall@${baseSize}`,
+    128,
+    (ctx, size) => {
+      ctx.fillStyle = "#bfe0ee";
+      ctx.fillRect(0, 0, size, size);
+      for (let index = 0; index < 18; index += 1) {
+        ctx.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.4})`;
+        const x = Math.random() * size;
+        const w = 2 + Math.random() * 5;
+        ctx.fillRect(x, 0, w, size);
+      }
+      noise(ctx, size, 80, 0.25, ["#e6f5fb", "#9ccbdf"]);
+    },
+    [1, 2],
+  );
 }

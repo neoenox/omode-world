@@ -1,6 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
+import * as THREE from "three";
 import type { WorldObject } from "@shared/types/world";
 import { LabelArtwork, ImageArtwork } from "../exhibits/ExhibitFrame";
+import { ContactShadow } from "./decor";
+import { woodTexture } from "./textures";
 
 const ROOM = { width: 10, depth: 7, height: 3.2 };
 
@@ -83,6 +86,135 @@ function InteriorFrame({
   );
 }
 
+function Sofa({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+  const wood = useMemo(() => woodTexture(), []);
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position={[0, 0.36, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.3, 0.5, 0.95]} />
+        <meshStandardMaterial color="#8d9a86" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.78, -0.38]} castShadow>
+        <boxGeometry args={[2.3, 0.72, 0.22]} />
+        <meshStandardMaterial color="#7d8a76" roughness={0.95} />
+      </mesh>
+      {[-1.1, 1.1].map((x) => (
+        <mesh key={x} position={[x, 0.55, 0]} castShadow>
+          <boxGeometry args={[0.18, 0.76, 0.95]} />
+          <meshStandardMaterial color="#7d8a76" roughness={0.95} />
+        </mesh>
+      ))}
+      {[-0.55, 0.55].map((x) => (
+        <mesh key={x} position={[x, 0.68, -0.16]} rotation-x={-0.12} castShadow>
+          <boxGeometry args={[0.94, 0.18, 0.68]} />
+          <meshStandardMaterial color="#e9dcc4" roughness={0.95} />
+        </mesh>
+      ))}
+      {[-0.95, 0.95].map((x) => (
+        <mesh key={x} position={[x, 0.08, 0.28]}>
+          <boxGeometry args={[0.1, 0.16, 0.1]} />
+          <meshStandardMaterial map={wood} color="#8a6a4f" roughness={0.9} />
+        </mesh>
+      ))}
+      <ContactShadow size={3.2} opacity={0.32} />
+    </group>
+  );
+}
+
+const BOOK_COLORS = ["#b5714f", "#5d6b52", "#c9a227", "#7a8fa6", "#a06a8a", "#5f8c7a"];
+
+function Shelf({ position, rotationY = 0, books }: { position: [number, number, number]; rotationY?: number; books: number }) {
+  const wood = useMemo(() => woodTexture(), []);
+  const items = Math.min(books, 12);
+
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position={[0, 0.95, -0.16]} castShadow receiveShadow>
+        <boxGeometry args={[1.7, 1.9, 0.08]} />
+        <meshStandardMaterial map={wood} color="#a07c58" roughness={0.85} />
+      </mesh>
+      {[-0.75, -0.2, 0.4, 0.9].map((y) => (
+        <mesh key={y} position={[0, y, 0]} castShadow>
+          <boxGeometry args={[1.7, 0.06, 0.5]} />
+          <meshStandardMaterial map={wood} color="#b08a63" roughness={0.85} />
+        </mesh>
+      ))}
+      {[-0.81, 0.81].map((x) => (
+        <mesh key={x} position={[x, 0.95, 0]} castShadow>
+          <boxGeometry args={[0.08, 1.9, 0.5]} />
+          <meshStandardMaterial map={wood} color="#a07c58" roughness={0.85} />
+        </mesh>
+      ))}
+      {Array.from({ length: items }, (_, index) => {
+        const row = Math.floor(index / 4);
+        const col = index % 4;
+        return (
+          <mesh key={index} position={[-0.55 + col * 0.34, 0.63 + row * 0.6, 0.04]} castShadow>
+            <boxGeometry args={[0.16, 0.3, 0.24]} />
+            <meshStandardMaterial color={BOOK_COLORS[index % BOOK_COLORS.length]} roughness={0.9} />
+          </mesh>
+        );
+      })}
+      <mesh position={[0.45, 1.24, 0.06]}>
+        <boxGeometry args={[0.5, 0.38, 0.03]} />
+        <meshStandardMaterial color="#f6efe3" roughness={0.9} />
+      </mesh>
+      <ContactShadow size={2.2} opacity={0.3} />
+    </group>
+  );
+}
+
+function FloorLamp({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.03, 0]} castShadow>
+        <cylinderGeometry args={[0.26, 0.3, 0.06, 12]} />
+        <meshStandardMaterial color="#4a4038" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.82, 0]}>
+        <cylinderGeometry args={[0.025, 0.025, 1.6, 8]} />
+        <meshStandardMaterial color="#6b5a48" roughness={0.7} metalness={0.2} />
+      </mesh>
+      <mesh position={[0, 1.68, 0]} castShadow>
+        <coneGeometry args={[0.42, 0.5, 16, 1, true]} />
+        <meshStandardMaterial color="#f4e8d2" side={THREE.DoubleSide} emissive="#ffe6b0" emissiveIntensity={0.28} roughness={0.8} />
+      </mesh>
+      <pointLight position={[0, 1.55, 0]} intensity={9} distance={8} decay={2} color="#ffe6b8" />
+      <ContactShadow size={1.2} opacity={0.3} />
+    </group>
+  );
+}
+
+function CornerPlant({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.2, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.18, 0.4, 10]} />
+        <meshStandardMaterial color="#a3725a" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.4, 0]}>
+        <cylinderGeometry args={[0.2, 0.2, 0.04, 10]} />
+        <meshStandardMaterial color="#4f3a2a" roughness={1} />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((index) => {
+        const angle = (index / 5) * Math.PI * 2;
+        return (
+          <mesh
+            key={index}
+            position={[Math.cos(angle) * 0.18, 0.75 + (index % 2) * 0.12, Math.sin(angle) * 0.18]}
+            rotation={[0.3, angle, 0.4]}
+            scale={[1, 0.4, 0.7]}
+            castShadow
+          >
+            <sphereGeometry args={[0.22, 8, 6]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#5f8c4c" : "#6f9c58"} roughness={1} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 /** 家の中。外の壁に飾った絵を、室内の壁に並べて鑑賞する。 */
 export function InteriorScene({ objects, focusedId = null, onSelect }: InteriorSceneProps) {
   const framed = objects.filter(
@@ -139,6 +271,11 @@ export function InteriorScene({ objects, focusedId = null, onSelect }: InteriorS
         <boxGeometry args={[1.2, 2.1, 0.08]} />
         <meshStandardMaterial color="#6d4a33" roughness={0.7} />
       </mesh>
+
+      <Sofa position={[-3.9, 0, 0.2]} rotationY={Math.PI / 2} />
+      <Shelf position={[4.4, 0, -1.4]} rotationY={-Math.PI / 2} books={framed.length} />
+      <FloorLamp position={[4.2, 0, 1.9]} />
+      <CornerPlant position={[-4.4, 0, 2.3]} />
 
       {framed.map((object, index) => (
         <InteriorFrame

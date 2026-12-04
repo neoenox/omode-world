@@ -68,6 +68,7 @@ export function WorldPage() {
               world={worldQuery.data}
               areaKey={areaKey}
               mode={mode}
+              tier={profile.tier}
               focusedId={focusedId}
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}

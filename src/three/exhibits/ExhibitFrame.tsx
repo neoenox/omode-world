@@ -26,21 +26,29 @@ function makeLabelTexture(title: string, category: string, date: string): THREE.
     ctx.fillText(category, 52, 92);
 
     ctx.fillStyle = "#211d18";
-    ctx.font = "600 44px serif";
-    const lines: string[] = [];
-    let current = "";
-    for (const char of title) {
-      const test = current + char;
-      if (ctx.measureText(test).width > 520 && current.length > 0) {
-        lines.push(current);
-        current = char;
-      } else {
-        current = test;
+    // 4行に収まるまでフォントを縮める
+    let fontSize = 44;
+    let lines: string[] = [];
+    for (; fontSize >= 22; fontSize -= 2) {
+      ctx.font = `600 ${fontSize}px serif`;
+      const built: string[] = [];
+      let current = "";
+      for (const char of title) {
+        const test = current + char;
+        if (ctx.measureText(test).width > 520 && current.length > 0) {
+          built.push(current);
+          current = char;
+        } else {
+          current = test;
+        }
       }
+      if (current) built.push(current);
+      lines = built;
+      if (built.length <= 4) break;
     }
-    if (current) lines.push(current);
+    const lineHeight = fontSize * 1.3;
     lines.slice(0, 4).forEach((line, index) => {
-      ctx.fillText(line, 52, 180 + index * 58);
+      ctx.fillText(line, 52, 180 + index * lineHeight);
     });
 
     ctx.fillStyle = "#5c5348";

@@ -101,7 +101,7 @@ export function HomePage() {
         <Card className="relative overflow-hidden">
           <div className="h-56 w-full bg-gradient-to-b from-[#bcd6e6] to-[#d9e7d2] sm:h-72">
             <Suspense fallback={null}>
-              <WorldPreview world={world} />
+              <WorldPreview world={world} tier={profile.tier} />
             </Suspense>
           </div>
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />

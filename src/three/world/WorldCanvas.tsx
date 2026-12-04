@@ -6,6 +6,8 @@ import type { WorldSummary } from "@shared/types/world";
 import { WorldScene } from "./WorldScene";
 import { InteriorScene } from "./InteriorScene";
 import { AREA_LAYOUT, buildAreaColliders } from "./worldLayout";
+import { setTextureQuality } from "./textures";
+import type { QualityTier } from "../deviceProfile";
 import { PlayerControls, type Interactable } from "../controls/PlayerControls";
 
 export type WorldMode = "walk" | "orbit";
@@ -14,6 +16,7 @@ interface WorldCanvasProps {
   world: WorldSummary;
   areaKey: string;
   mode: WorldMode;
+  tier?: QualityTier;
   focusedId: string | null;
   onSelect?: (memoryId: string) => void;
   shadows?: boolean;
@@ -42,11 +45,16 @@ export function WorldCanvas({
   world,
   areaKey,
   mode,
+  tier = "B",
   focusedId,
   onSelect,
   shadows = false,
   maxDpr = 1.5,
 }: WorldCanvasProps) {
+  useMemo(() => {
+    setTextureQuality(tier === "C" ? 128 : tier === "B" ? 192 : 256);
+  }, [tier]);
+
   const layout = AREA_LAYOUT[areaKey] ?? AREA_LAYOUT.home;
   const colliders = useMemo(() => buildAreaColliders(areaKey), [areaKey]);
 

@@ -8,6 +8,8 @@ import {
   roofTexture,
   shadowTexture,
   stoneTexture,
+  waterfallTexture,
+  waterTexture,
   woodTexture,
 } from "./textures";
 
@@ -375,6 +377,15 @@ function TreeCanopy() {
 
 export function Tree({ x = WORLD_LAYOUT.tree.x, z = WORLD_LAYOUT.tree.z, scale = 1 }: { x?: number; z?: number; scale?: number }) {
   const bark = useMemo(() => woodTexture(), []);
+  const canopy = useRef<THREE.Group>(null);
+  const phase = useMemo(() => Math.random() * Math.PI * 2, []);
+
+  useFrame(({ clock }) => {
+    if (!canopy.current) return;
+    const time = clock.elapsedTime;
+    canopy.current.rotation.z = Math.sin(time * 0.85 + phase) * 0.016;
+    canopy.current.rotation.x = Math.cos(time * 0.65 + phase) * 0.011;
+  });
   return (
     <group position={[x, 0, z]} scale={scale}>
       <mesh position={[0, 1.5, 0]} castShadow>
@@ -397,7 +408,9 @@ export function Tree({ x = WORLD_LAYOUT.tree.x, z = WORLD_LAYOUT.tree.z, scale =
           <meshStandardMaterial color="#6d4f39" roughness={1} />
         </mesh>
       ))}
-      <TreeCanopy />
+      <group ref={canopy}>
+        <TreeCanopy />
+      </group>
       <ContactShadow x={0} z={0.4} size={5.5} opacity={0.4} />
     </group>
   );
@@ -735,28 +748,93 @@ function Shell({ position, rotation = 0 }: { position: [number, number, number];
   );
 }
 
-export function DiscoveryIsle() {
-  const water = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: "#6fa8c8",
-        roughness: 0.28,
-        metalness: 0.12,
-        transparent: true,
-        opacity: 0.92,
-      }),
-    [],
-  );
+function Water({ radius = 26, y = -0.08 }: { radius?: number; y?: number }) {
+  const texture = useMemo(() => waterTexture(), []);
+  useFrame((_, delta) => {
+    texture.offset.x = (texture.offset.x + delta * 0.012) % 1;
+    texture.offset.y = (texture.offset.y + delta * 0.007) % 1;
+  });
 
   return (
-    <group>
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.08, 0]} material={water}>
-        <circleGeometry args={[26, 56]} />
+    <mesh rotation-x={-Math.PI / 2} position={[0, y, 0]} receiveShadow>
+      <circleGeometry args={[radius, 56]} />
+      <meshStandardMaterial
+        map={texture}
+        color="#cfeaf5"
+        transparent
+        opacity={0.93}
+        roughness={0.22}
+        metalness={0.18}
+      />
+    </mesh>
+  );
+}
+
+function Waterfall({ position }: { position: [number, number, number] }) {
+  const texture = useMemo(() => waterfallTexture(), []);
+  useFrame((_, delta) => {
+    texture.offset.y = (texture.offset.y - delta * 0.55) % 1;
+  });
+
+  return (
+    <group position={position}>
+      <mesh>
+        <planeGeometry args={[1.2, 2.3]} />
+        <meshStandardMaterial map={texture} transparent opacity={0.96} roughness={0.22} metalness={0.08} color="#eaf7fc" />
       </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -1.16, 0.55]}>
+        <circleGeometry args={[1.35, 28]} />
+        <meshStandardMaterial color="#8ec4dc" roughness={0.2} metalness={0.15} transparent opacity={0.95} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -1.14, 0.55]}>
+        <ringGeometry args={[1.2, 1.45, 28]} />
+        <meshStandardMaterial color="#f2fbfe" transparent opacity={0.5} roughness={0.4} />
+      </mesh>
+    </group>
+  );
+}
+
+export function DiscoveryIsle() {
+  return (
+    <group>
+      <Water radius={26} />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0]}>
         <circleGeometry args={[9, 56]} />
         <meshStandardMaterial color="#d9c79c" roughness={1} />
       </mesh>
+
+      {/* 丘 */}
+      <mesh position={[0, -0.6, -4]} scale={[6.5, 2.8, 5]} castShadow receiveShadow>
+        <sphereGeometry args={[1, 28, 20]} />
+        <meshStandardMaterial color="#8a9a6a" roughness={1} flatShading />
+      </mesh>
+      <mesh position={[-2.6, 0.1, -1.2]} scale={[1.4, 1.1, 1.2]} castShadow>
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color="#8f8a7c" roughness={1} />
+      </mesh>
+
+      {/* 洞窟の入口 */}
+      <group>
+        <mesh position={[-2.4, 0.85, 0.24]}>
+          <circleGeometry args={[0.85, 20]} />
+          <meshStandardMaterial color="#1d1a17" roughness={1} />
+        </mesh>
+        <mesh position={[-3.28, 0.8, 0.3]} scale={[0.5, 1.15, 0.6]} castShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#9a9488" roughness={1} />
+        </mesh>
+        <mesh position={[-1.52, 0.8, 0.3]} scale={[0.5, 1.15, 0.6]} castShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#948e82" roughness={1} />
+        </mesh>
+        <mesh position={[-2.4, 1.72, 0.34]} scale={[0.95, 0.4, 0.6]} castShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#a29c8e" roughness={1} />
+        </mesh>
+      </group>
+
+      {/* 滝 */}
+      <Waterfall position={[1.8, 1.35, 0.75]} />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
         <ringGeometry args={[8.6, 9.2, 56]} />
         <meshStandardMaterial color="#f0e2c4" roughness={1} transparent opacity={0.8} />
@@ -804,7 +882,7 @@ export function DiscoveryIsle() {
       ))}
 
       {/* 小さな桟橋 */}
-      <group position={[0, 0, 12.2]}>
+      <group position={[0, 0, 8.6]}>
         {Array.from({ length: 5 }, (_, index) => (
           <mesh key={index} position={[0, 0.06, index * 0.7]} castShadow>
             <boxGeometry args={[1.8, 0.09, 0.6]} />

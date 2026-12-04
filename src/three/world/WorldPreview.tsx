@@ -1,7 +1,9 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import type { WorldSummary } from "@shared/types/world";
 import { WorldScene } from "./WorldScene";
+import { setTextureQuality } from "./textures";
+import type { QualityTier } from "../deviceProfile";
 
 function PreviewInvalidator() {
   const { invalidate } = useThree();
@@ -16,7 +18,11 @@ function PreviewInvalidator() {
   return null;
 }
 
-export function WorldPreview({ world }: { world: WorldSummary }) {
+export function WorldPreview({ world, tier = "B" }: { world: WorldSummary; tier?: QualityTier }) {
+  useMemo(() => {
+    setTextureQuality(tier === "C" ? 128 : tier === "B" ? 192 : 256);
+  }, [tier]);
+
   return (
     <Canvas
       frameloop="demand"
