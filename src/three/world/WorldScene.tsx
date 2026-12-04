@@ -7,6 +7,7 @@ import {
   ContactShadow,
   DiscoveryIsle,
   Fence,
+  Footprints,
   Ground,
   House,
   MemoryForest,
@@ -325,12 +326,12 @@ export function WorldScene({
   return (
     <>
       <Sky time={time} weather={weather} />
-      <Ground areaKey={areaKey} grassCount={grassCount} />
+      <Ground areaKey={areaKey} grassCount={grassCount} weather={weather} />
       {isHome ? (
         <>
           <DistantTrees count={tier === "C" ? 4 : 8} />
-          <House />
-          <Tree />
+          <House snow={weather === "snow"} />
+          <Tree snow={weather === "snow"} />
           <Fence />
           <GardenProps />
         </>
@@ -338,6 +339,8 @@ export function WorldScene({
       {areaKey === "art_town" ? <ArtTown /> : null}
       {areaKey === "memory_forest" ? <MemoryForest /> : null}
       {areaKey === "discovery_isle" ? <DiscoveryIsle /> : null}
+
+      <Footprints active={weather === "snow"} />
 
       {weather !== "sunny" ? (
         <Precipitation

@@ -168,6 +168,7 @@ export function WorldCanvas({
           fallback={fallback}
           onLockFailed={onLockFailed}
           sound={sound}
+          snow={weather === "snow"}
         />
       ) : (
         <OrbitControls

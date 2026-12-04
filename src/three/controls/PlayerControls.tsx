@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { WallBox } from "../museumLayout";
 import { useExplorationStore } from "@/stores/explorationStore";
 import { createFootsteps } from "./footsteps";
+import { useFootprints } from "@/stores/footprintStore";
 
 const EYE_HEIGHT = 1.65;
 const PLAYER_RADIUS = 0.34;
@@ -28,6 +29,8 @@ interface PlayerControlsProps {
   onLockFailed?: () => void;
   /** 足音のオン・オフ */
   sound?: boolean;
+  /** 雪の日は足あとを残す */
+  snow?: boolean;
 }
 
 function blocked(x: number, z: number, colliders: WallBox[]): boolean {
@@ -95,6 +98,7 @@ export function PlayerControls({
   fallback = false,
   onLockFailed,
   sound = true,
+  snow = false,
 }: PlayerControlsProps) {
   const { camera, gl } = useThree();
   const setFocused = useExplorationStore((state) => state.setFocused);
@@ -114,7 +118,10 @@ export function PlayerControls({
   const baseFov = useRef<number | null>(null);
   const bobPhase = useRef(0);
   const stepDistance = useRef(0);
+  const printDistance = useRef(0);
   const footsteps = useMemo(() => createFootsteps(), []);
+  const addPrint = useFootprints((state) => state.add);
+  const printSide = useRef(1);
   const reduceMotion = useRef(
     typeof window !== "undefined"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -338,8 +345,23 @@ export function PlayerControls({
         stepDistance.current = 0;
         footsteps.play(running);
       }
+
+      // 足あとは足音より細かく残す
+      printDistance.current += planarSpeed * dt;
+      const printStride = running ? 1.05 : 0.82;
+      if (snow && printDistance.current >= printStride) {
+        printDistance.current = 0;
+        printSide.current *= -1;
+        addPrint({
+          x: position.current.x,
+          z: position.current.z,
+          rot: yaw.current,
+          side: printSide.current,
+        });
+      }
     } else {
       stepDistance.current = Math.min(stepDistance.current, 0.6);
+      printDistance.current = Math.min(printDistance.current, 0.4);
     }
 
     camera.position.set(position.current.x, EYE_HEIGHT + bob, position.current.z);

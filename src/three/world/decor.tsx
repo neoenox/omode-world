@@ -1,8 +1,9 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
 import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
+import { useFootprints } from "@/stores/footprintStore";
 import {
   grassTexture,
   patchTexture,
@@ -121,7 +122,7 @@ export function Sky({
   );
 }
 
-function PathStones() {
+function PathStones({ wet = false }: { wet?: boolean }) {
   const stones = useMemo(() => {
     const items: Array<{ x: number; z: number; w: number; d: number; rot: number; shade: string }> = [];
     for (let index = 0; index < 12; index += 1) {
@@ -149,7 +150,10 @@ function PathStones() {
           castShadow
         >
           <boxGeometry args={[stone.w, 0.06, stone.d]} />
-          <meshStandardMaterial color={stone.shade} roughness={0.98} />
+          <meshStandardMaterial
+            color={wet ? "#a9a294" : stone.shade}
+            roughness={wet ? 0.4 : 0.98}
+          />
         </mesh>
       ))}
     </group>
@@ -158,7 +162,7 @@ function PathStones() {
 
 
 /** 地面の色むら。単調な緑をこわす。 */
-function GroundPatches() {
+function GroundPatches({ snow = false }: { snow?: boolean }) {
   const texture = useMemo(() => patchTexture(), []);
   const patches = useMemo(
     () =>
@@ -169,11 +173,21 @@ function GroundPatches() {
           x: Math.cos(angle) * radius,
           z: Math.sin(angle) * radius * 0.9 + 2,
           size: 4 + (((index * 29) % 100) / 100) * 9,
-          color: index % 3 === 0 ? "#6d8d55" : index % 3 === 1 ? "#8dab70" : "#78985f",
+          color: snow
+            ? index % 3 === 0
+              ? "#e2eaef"
+              : index % 3 === 1
+                ? "#f2f6f9"
+                : "#e8eff4"
+            : index % 3 === 0
+              ? "#6d8d55"
+              : index % 3 === 1
+                ? "#8dab70"
+                : "#78985f",
           rot: index * 0.7,
         };
       }),
-    [],
+    [snow],
   );
 
   return (
@@ -207,12 +221,14 @@ function GrassField({
   radius = 24,
   centerZ = 2.4,
   skipHome = true,
+  snow = false,
 }: {
   count?: number;
   palette?: string[];
   radius?: number;
   centerZ?: number;
   skipHome?: boolean;
+  snow?: boolean;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const blade = useMemo(() => {
@@ -232,6 +248,7 @@ function GrassField({
 
   const blades = useMemo(() => {
     const items: Array<{ x: number; z: number; scale: number; rot: number; tilt: number; color: string }> = [];
+    const colors = snow ? ["#eef3f7", "#e6edf2", "#f4f8fb"] : palette;
     for (let index = 0; index < count; index += 1) {
       const angle = index * 2.39996;
       const distance = 3 + Math.pow(index / count, 0.62) * radius;
@@ -248,11 +265,11 @@ function GrassField({
         scale: 0.6 + ((index * 37) % 100) / 100 * 0.9,
         rot: ((index * 53) % 360) * (Math.PI / 180),
         tilt: (((index * 29) % 100) / 100 - 0.5) * 0.35,
-        color: palette[index % palette.length],
+        color: colors[index % colors.length],
       });
     }
     return items;
-  }, [count, palette, radius, centerZ, skipHome]);
+  }, [count, palette, radius, centerZ, skipHome, snow]);
 
   useLayoutEffect(() => {
     const instance = mesh.current;
@@ -274,13 +291,17 @@ function GrassField({
 
   return (
     <instancedMesh ref={mesh} args={[blade, undefined, blades.length]} frustumCulled={false}>
-      <meshStandardMaterial side={THREE.DoubleSide} roughness={1} />
+      <meshStandardMaterial
+        side={THREE.DoubleSide}
+        roughness={1}
+        color={snow ? "#ffffff" : undefined}
+      />
     </instancedMesh>
   );
 }
 
 /** 家のまわりの小さな草むら（形のあるクランプ）。 */
-function GrassClumps() {
+function GrassClumps({ snow = false }: { snow?: boolean }) {
   const clumps = useMemo(
     () => [
       [-4.8, -2.1, 1.1],
@@ -313,7 +334,7 @@ function GrassClumps() {
               >
                 <coneGeometry args={[0.05, 0.42, 3]} />
                 <meshStandardMaterial
-                  color={blade % 2 === 0 ? "#6c8a52" : "#7d9b62"}
+                  color={snow ? (blade % 2 === 0 ? "#eef3f7" : "#f6fafc") : blade % 2 === 0 ? "#6c8a52" : "#7d9b62"}
                   roughness={1}
                 />
               </mesh>
@@ -325,9 +346,135 @@ function GrassClumps() {
   );
 }
 
-export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassCount?: number }) {
+/** 雪の盛り上がり。平らな白い地面に凹凸をつける。 */
+function SnowMounds() {
+  const mounds = useMemo(
+    () =>
+      [
+        [-4.9, -1.2, 0.9],
+        [4.6, 0.4, 0.8],
+        [-7.4, 4.2, 1.1],
+        [6.8, 5.6, 1.0],
+        [-9.2, 9.4, 1.3],
+        [9.4, 10.6, 1.2],
+        [1.8, 12.9, 0.9],
+        [-2.4, 12.6, 0.8],
+        [11.4, 3.4, 1.4],
+        [-11.6, 2.2, 1.3],
+      ] as const,
+    [],
+  );
+
+  return (
+    <group>
+      {mounds.map(([x, z, scale], index) => (
+        <mesh
+          key={index}
+          position={[x, -0.05, z]}
+          scale={[scale * 0.72, scale * 0.3, scale * 0.66]}
+          receiveShadow
+        >
+          <sphereGeometry args={[1, 12, 8]} />
+          <meshStandardMaterial color={index % 2 === 0 ? "#f2f7fa" : "#e9f0f5"} roughness={1} flatShading />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** 雪につく足あと。プレイヤーが歩いた場所へ薄い跡を落とす。 */
+export function Footprints({ active }: { active: boolean }) {
+  const prints = useFootprints((state) => state.prints);
+  const clear = useFootprints((state) => state.clear);
+  const mesh = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    if (!active) clear();
+  }, [active, clear]);
+
+  useLayoutEffect(() => {
+    const instance = mesh.current;
+    if (!instance) return;
+    const dummy = new THREE.Object3D();
+    prints.forEach((print, index) => {
+      dummy.position.set(print.x, 0.028, print.z);
+      dummy.rotation.set(-Math.PI / 2, 0, print.rot);
+      dummy.scale.set(0.095, 0.15, 1);
+      dummy.updateMatrix();
+      instance.setMatrixAt(index, dummy.matrix);
+    });
+    instance.count = prints.length;
+    instance.instanceMatrix.needsUpdate = true;
+  }, [prints]);
+
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, 90]} frustumCulled={false}>
+      <circleGeometry args={[1, 10]} />
+      <meshBasicMaterial color="#6f7b88" transparent opacity={0.45} depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
+/** 雨の日の水たまり。水面のテクスチャをゆっくり流す。 */
+function Puddles() {
+  const texture = useMemo(() => waterTexture(), []);
+  useFrame((_, delta) => {
+    texture.offset.x = (texture.offset.x + delta * 0.02) % 1;
+    texture.offset.y = (texture.offset.y + delta * 0.012) % 1;
+  });
+
+  const puddles = useMemo(
+    () =>
+      [
+        [-3.4, 4.6, 1.15, 0.7],
+        [2.9, 6.5, 1.4, 0.8],
+        [-6.6, 8.6, 0.9, 0.55],
+        [5.6, 3.6, 1.2, 0.7],
+        [-1.7, 9.7, 0.8, 0.5],
+        [7.9, 9.3, 1.0, 0.6],
+        [-8.5, 5.4, 0.8, 0.5],
+        [1.0, 2.7, 0.7, 0.45],
+      ] as const,
+    [],
+  );
+
+  return (
+    <group>
+      {puddles.map(([x, z, width, depth], index) => (
+        <mesh
+          key={index}
+          rotation-x={-Math.PI / 2}
+          position={[x, 0.022, z]}
+          scale={[width, depth, 1]}
+        >
+          <circleGeometry args={[1, 22]} />
+          <meshStandardMaterial
+            map={texture}
+            color="#9fbccb"
+            transparent
+            opacity={0.5}
+            roughness={0.08}
+            metalness={0.25}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function Ground({
+  areaKey,
+  grassCount = 2400,
+  weather = "sunny",
+}: {
+  areaKey: string;
+  grassCount?: number;
+  weather?: Weather;
+}) {
   const size = AREA_LAYOUT[areaKey]?.ground ?? WORLD_LAYOUT.ground;
   const isHome = areaKey === "home" || areaKey === "garden";
+  const snow = weather === "snow";
+  const rain = weather === "rain";
   const grass = useMemo(() => grassTexture(), []);
   const stone = useMemo(() => stoneTexture(), []);
 
@@ -342,13 +489,25 @@ export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassC
         <planeGeometry args={[400, 400]} />
         <meshStandardMaterial
           color={
-            areaKey === "art_town"
-              ? "#cdc0a8"
-              : areaKey === "memory_forest"
-                ? "#577346"
-                : areaKey === "discovery_isle"
-                  ? "#9ccbdd"
-                  : "#7c9a61"
+            areaKey === "discovery_isle"
+              ? "#9ccbdd"
+              : snow
+                ? areaKey === "art_town"
+                  ? "#eef2f5"
+                  : areaKey === "memory_forest"
+                    ? "#dbe4e9"
+                    : "#eef3f7"
+                : rain
+                  ? areaKey === "art_town"
+                    ? "#b8ad97"
+                    : areaKey === "memory_forest"
+                      ? "#4d673e"
+                      : "#5d7449"
+                  : areaKey === "art_town"
+                    ? "#cdc0a8"
+                    : areaKey === "memory_forest"
+                      ? "#577346"
+                      : "#7c9a61"
           }
           roughness={1}
         />
@@ -358,19 +517,51 @@ export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassC
         <mesh rotation-x={-Math.PI / 2} receiveShadow>
           <planeGeometry args={[size, size]} />
           <meshStandardMaterial
-            map={isHome ? grass : areaKey === "art_town" ? stone : undefined}
-            color={isHome ? "#ffffff" : areaKey === "art_town" ? "#d8cdb8" : areaKey === "memory_forest" ? "#5f7f4e" : "#d9c79c"}
-            roughness={1}
+            map={
+              isHome ? (snow ? undefined : grass) : areaKey === "art_town" ? (snow ? undefined : stone) : undefined
+            }
+            color={
+              isHome
+                ? snow
+                  ? "#f4f8fb"
+                  : rain
+                    ? "#63794c"
+                    : "#ffffff"
+                : areaKey === "art_town"
+                  ? snow
+                    ? "#eef2f5"
+                    : rain
+                      ? "#b8ad97"
+                      : "#d8cdb8"
+                  : areaKey === "memory_forest"
+                    ? snow
+                      ? "#dbe4e9"
+                      : rain
+                        ? "#4d673e"
+                        : "#5f7f4e"
+                    : snow
+                      ? "#e9eef2"
+                      : rain
+                        ? "#c3b38b"
+                        : "#d9c79c"
+            }
+            roughness={rain ? 0.55 : 1}
           />
         </mesh>
       )}
 
       {isHome ? (
         <>
-          <GroundPatches />
-          <PathStones />
-          <GrassClumps />
-          <GrassField count={grassCount} />
+          <GroundPatches snow={snow} />
+          <PathStones wet={rain} />
+          {snow ? null : (
+            <>
+              <GrassClumps />
+              <GrassField count={grassCount} />
+            </>
+          )}
+          {rain ? <Puddles /> : null}
+          {snow ? <SnowMounds /> : null}
         </>
       ) : null}
 
@@ -381,6 +572,7 @@ export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassC
           radius={18}
           centerZ={1}
           skipHome={false}
+          snow={snow}
         />
       ) : null}
     </>
@@ -404,7 +596,7 @@ function GableEnd({ width, height, z }: { width: number; height: number; z: numb
   );
 }
 
-export function House() {
+export function House({ snow = false }: { snow?: boolean }) {
   const { house } = WORLD_LAYOUT;
   const plaster = useMemo(() => plasterTexture(), []);
   const wood = useMemo(() => woodTexture(), []);
@@ -438,14 +630,30 @@ export function House() {
 
       {/* 屋根（切妻） */}
       <group position={[0, house.height, 0]}>
-        <mesh position={[-halfWidth / 2, roofHeight / 2, 0]} rotation-z={slopeAngle} castShadow receiveShadow>
-          <boxGeometry args={[slopeLength, 0.16, roofDepth]} />
-          <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
-        </mesh>
-        <mesh position={[halfWidth / 2, roofHeight / 2, 0]} rotation-z={-slopeAngle} castShadow receiveShadow>
-          <boxGeometry args={[slopeLength, 0.16, roofDepth]} />
-          <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
-        </mesh>
+        <group position={[-halfWidth / 2, roofHeight / 2, 0]} rotation-z={slopeAngle}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[slopeLength, 0.16, roofDepth]} />
+            <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
+          </mesh>
+          {snow ? (
+            <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
+              <boxGeometry args={[slopeLength * 0.99, 0.08, roofDepth * 0.99]} />
+              <meshStandardMaterial color="#eef3f7" roughness={1} />
+            </mesh>
+          ) : null}
+        </group>
+        <group position={[halfWidth / 2, roofHeight / 2, 0]} rotation-z={-slopeAngle}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[slopeLength, 0.16, roofDepth]} />
+            <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
+          </mesh>
+          {snow ? (
+            <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
+              <boxGeometry args={[slopeLength * 0.99, 0.08, roofDepth * 0.99]} />
+              <meshStandardMaterial color="#eef3f7" roughness={1} />
+            </mesh>
+          ) : null}
+        </group>
         <mesh position={[0, roofHeight + 0.02, 0]} rotation-x={0} castShadow>
           <boxGeometry args={[0.26, 0.16, roofDepth]} />
           <meshStandardMaterial color="#7d3c2c" roughness={0.85} />
@@ -564,7 +772,7 @@ export function House() {
   );
 }
 
-function TreeCanopy() {
+function TreeCanopy({ snow = false }: { snow?: boolean }) {
   const blobs: Array<[number, number, number, number, string]> = [
     [0, 3.5, 0, 1.65, "#4f7a42"],
     [-1.15, 3.1, 0.35, 1.15, "#5f8c4c"],
@@ -577,16 +785,34 @@ function TreeCanopy() {
   return (
     <group>
       {blobs.map(([x, y, z, radius, color], index) => (
-        <mesh key={index} position={[x, y, z]} castShadow>
-          <sphereGeometry args={[radius, 16, 12]} />
-          <meshStandardMaterial color={color} roughness={0.95} flatShading={index % 2 === 0} />
-        </mesh>
+        <group key={index}>
+          <mesh position={[x, y, z]} castShadow>
+            <sphereGeometry args={[radius, 16, 12]} />
+            <meshStandardMaterial color={color} roughness={0.95} flatShading={index % 2 === 0} />
+          </mesh>
+          {snow ? (
+            <mesh position={[x, y + radius * 0.55, z]} scale={[radius * 0.85, radius * 0.4, radius * 0.85]} castShadow>
+              <sphereGeometry args={[1, 12, 8]} />
+              <meshStandardMaterial color="#eef4f8" roughness={1} flatShading />
+            </mesh>
+          ) : null}
+        </group>
       ))}
     </group>
   );
 }
 
-export function Tree({ x = WORLD_LAYOUT.tree.x, z = WORLD_LAYOUT.tree.z, scale = 1 }: { x?: number; z?: number; scale?: number }) {
+export function Tree({
+  x = WORLD_LAYOUT.tree.x,
+  z = WORLD_LAYOUT.tree.z,
+  scale = 1,
+  snow = false,
+}: {
+  x?: number;
+  z?: number;
+  scale?: number;
+  snow?: boolean;
+}) {
   const bark = useMemo(() => woodTexture(), []);
   const canopy = useRef<THREE.Group>(null);
   const phase = useMemo(() => Math.random() * Math.PI * 2, []);
@@ -620,7 +846,7 @@ export function Tree({ x = WORLD_LAYOUT.tree.x, z = WORLD_LAYOUT.tree.z, scale =
         </mesh>
       ))}
       <group ref={canopy}>
-        <TreeCanopy />
+        <TreeCanopy snow={snow} />
       </group>
       <ContactShadow x={0} z={0.4} size={5.5} opacity={0.4} />
     </group>
