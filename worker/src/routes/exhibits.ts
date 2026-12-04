@@ -95,6 +95,60 @@ export function registerExhibitRoutes(router: Router): void {
     return json({ ok: true });
   });
 
+  router.get("/api/exhibits/deleted", async (ctx) => {
+    const { museumId } = requireMuseum(ctx);
+    const now = Date.now();
+
+    const rows = await ctx.env.DB.prepare(
+      `SELECT e.id, e.title, c.category_key, c.name AS category_name, e.event_date,
+              e.child_id, ch.birth_date, e.deleted_at,
+              (SELECT m.id FROM media_assets m
+                WHERE m.exhibit_id = e.id AND m.deleted_at IS NULL AND m.status = 'ready'
+                  AND m.media_type = 'image'
+                ORDER BY CASE m.role WHEN 'hero' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, m.sort_order
+                LIMIT 1) AS thumb_id
+         FROM exhibits e
+         JOIN categories c ON c.id = e.category_id
+         LEFT JOIN children ch ON ch.id = e.child_id
+        WHERE e.museum_id = ? AND e.deleted_at IS NOT NULL
+        ORDER BY e.deleted_at DESC
+        LIMIT 100`,
+    )
+      .bind(museumId)
+      .all<{
+        id: string;
+        title: string;
+        category_key: string;
+        category_name: string;
+        event_date: string;
+        child_id: string | null;
+        birth_date: string | null;
+        deleted_at: string;
+        thumb_id: string | null;
+      }>();
+
+    const items = rows.results.map((row) => {
+      const deletedAt = new Date(row.deleted_at).getTime();
+      const daysLeft = Math.max(0, 30 - Math.floor((now - deletedAt) / 86_400_000));
+      return {
+        ...toExhibitSummary({
+          id: row.id,
+          title: row.title,
+          category_key: row.category_key,
+          category_name: row.category_name,
+          event_date: row.event_date,
+          child_id: row.child_id,
+          birth_date: row.birth_date,
+          thumb_id: row.thumb_id,
+        }),
+        deletedAt: row.deleted_at,
+        daysLeft,
+      };
+    });
+
+    return json({ items });
+  });
+
   router.get("/api/exhibits/stats", async (ctx) => {
     const { museumId } = requireMuseum(ctx);
     const [rows, total] = await Promise.all([

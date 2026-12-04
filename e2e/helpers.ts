@@ -47,3 +47,58 @@ export const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+/** ULID を生成する（API がクライアント採番を要求するため）。 */
+export function newUlid(): string {
+  const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  const encode = (value: number, length: number) => {
+    let out = "";
+    for (let i = length - 1; i >= 0; i -= 1) {
+      out = alphabet[value % 32] + out;
+      value = Math.floor(value / 32);
+    }
+    return out;
+  };
+  const time = Date.now().toString(2).padStart(48, "0");
+  const timePart = alphabet[Number.parseInt(time.slice(0, 10), 2)] + encode(Number.parseInt(time.slice(10), 2), 9);
+  let randomPart = "";
+  for (let i = 0; i < 16; i += 1) {
+    randomPart += alphabet[Math.floor(Math.random() * 32)];
+  }
+  return timePart + randomPart;
+}
+
+/** 記録を1件つくる（画像なし）。 */
+export async function createMemory(
+  page: Page,
+  input: { title: string; categoryKey?: string; eventDate?: string },
+): Promise<string> {
+  const response = await page.request.post("/api/exhibits", {
+    data: {
+      id: newUlid(),
+      title: input.title,
+      categoryKey: input.categoryKey ?? "memory",
+      eventDate: input.eventDate ?? "2026-01-01",
+    },
+  });
+  expect(response.ok(), `記録の作成に失敗しました: ${response.status()}`).toBeTruthy();
+  const body = (await response.json()) as { exhibit: { id: string } };
+  return body.exhibit.id;
+}
+
+/** 記録を削除する（ごみ箱へ移動）。 */
+export async function trashMemory(page: Page, id: string): Promise<void> {
+  const detail = await page.request.get(`/api/exhibits/${id}`);
+  const body = (await detail.json()) as { version: number };
+  const response = await page.request.delete(`/api/exhibits/${id}`, {
+    headers: { "if-match": `"v${body.version}"` },
+  });
+  expect(response.ok(), "記録の削除に失敗しました").toBeTruthy();
+}
+
+/** 子供を1人つくる。 */
+export async function createChild(page: Page, displayName: string, birthDate: string): Promise<string> {
+  const response = await page.request.post("/api/children", { data: { displayName, birthDate } });
+  expect(response.ok(), "子供の作成に失敗しました").toBeTruthy();
+  const body = (await response.json()) as { id: string };
+  return body.id;
+}

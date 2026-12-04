@@ -3,7 +3,7 @@ import { HttpError, json, readJson, requireMuseum } from "../lib/http";
 import { nowIso } from "../lib/clock";
 import { ulid } from "../lib/ids";
 import { childCreateSchema, childUpdateSchema } from "@shared/schemas";
-import { insertChild, listChildren, updateChild } from "../repositories/childRepo";
+import { insertChild, listChildren, softDeleteChild, updateChild } from "../repositories/childRepo";
 import { toChild } from "../services/mappers";
 
 export function registerChildRoutes(router: Router): void {
@@ -29,6 +29,13 @@ export function registerChildRoutes(router: Router): void {
     });
 
     return json(toChild({ id, display_name: body.displayName, birth_date: body.birthDate, sort_order: existing.length }), { status: 201 });
+  });
+
+  router.delete("/api/children/:id", async (ctx) => {
+    const { museumId } = requireMuseum(ctx);
+    const deleted = await softDeleteChild(ctx.env, museumId, ctx.params.id, nowIso());
+    if (!deleted) throw new HttpError(404, "NOT_FOUND", "子供が見つかりません");
+    return json({ ok: true });
   });
 
   router.patch("/api/children/:id", async (ctx) => {

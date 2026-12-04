@@ -18,6 +18,7 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { ExhibitNewPage } from "@/pages/ExhibitNewPage";
 import { ExhibitsPage } from "@/pages/ExhibitsPage";
 import { EditExhibitPage } from "@/pages/EditExhibitPage";
+import { TrashPage } from "@/pages/TrashPage";
 import { TimelinePage } from "@/pages/TimelinePage";
 import { RoomsPage } from "@/pages/RoomsPage";
 import { buttonClass, Card } from "@/components/common/ui";
@@ -130,6 +131,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <ExhibitsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "exhibits/trash",
+        element: (
+          <RequireAuth>
+            <TrashPage />
           </RequireAuth>
         ),
       },

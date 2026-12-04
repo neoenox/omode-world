@@ -78,3 +78,16 @@ export async function updateChild(
 
   return (result.meta.changes ?? 0) > 0;
 }
+export async function softDeleteChild(
+  env: Env,
+  museumId: string,
+  id: string,
+  now: string,
+): Promise<boolean> {
+  const result = await env.DB.prepare(
+    "UPDATE children SET deleted_at = ?, updated_at = ? WHERE museum_id = ? AND id = ? AND deleted_at IS NULL",
+  )
+    .bind(now, now, museumId, id)
+    .run();
+  return (result.meta.changes ?? 0) > 0;
+}

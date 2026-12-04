@@ -34,9 +34,14 @@ export function ExhibitsPage() {
         title="記録"
         description="世界に追加した記録をまとめて見られます。"
         actions={
-          <Link to="/exhibits/new" className={buttonClass("primary")}>
-            記録を追加
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/exhibits/trash" className={buttonClass("ghost")}>
+              ごみ箱
+            </Link>
+            <Link to="/exhibits/new" className={buttonClass("primary")}>
+              記録を追加
+            </Link>
+          </div>
         }
       />
 

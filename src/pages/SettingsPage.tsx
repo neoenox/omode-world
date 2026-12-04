@@ -5,8 +5,9 @@ import { api, patchJson } from "@/services/api/client";
 import { exportBackup, importBackup } from "@/services/backup";
 import { useSession } from "@/features/auth/useSession";
 import { buttonClass, Card, ErrorNote, PageHeader } from "@/components/common/ui";
-import type { MuseumSummary } from "@shared/types/api";
+import type { Child, MuseumSummary } from "@shared/types/api";
 import type { WorldSummary } from "@shared/types/world";
+import { ageParts, formatAge, toDateString } from "@shared/domain/age";
 
 interface StorageResponse {
   bytes: number;
@@ -33,6 +34,10 @@ export function SettingsPage() {
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [editingChild, setEditingChild] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editBirth, setEditBirth] = useState("");
+  const [deletingChild, setDeletingChild] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const worldName = name ?? world.data?.name ?? "";
@@ -41,6 +46,35 @@ export function SettingsPage() {
     queryKey: ["storage"],
     queryFn: () => api<StorageResponse>("/api/storage"),
   });
+
+  const children = useQuery({
+    queryKey: ["children"],
+    queryFn: () => api<{ items: Child[] }>("/api/children"),
+  });
+
+  const saveChild = useMutation({
+    mutationFn: (input: { id: string; displayName: string; birthDate: string }) =>
+      api(`/api/children/${input.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ displayName: input.displayName, birthDate: input.birthDate }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+      setEditingChild(null);
+    },
+    onError: (cause) => setError(cause instanceof Error ? cause.message : "保存に失敗しました"),
+  });
+
+  const deleteChild = useMutation({
+    mutationFn: (id: string) => api(`/api/children/${id}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+      setDeletingChild(null);
+    },
+    onError: (cause) => setError(cause instanceof Error ? cause.message : "削除に失敗しました"),
+  });
+
+  const today = toDateString(new Date(), "Asia/Tokyo");
 
   const save = useMutation({
     mutationFn: async (body: { name?: string; storeOriginals?: boolean }): Promise<unknown> =>
@@ -206,8 +240,108 @@ export function SettingsPage() {
       <Card className="mt-4 p-6">
         <h2 className="text-lg">子供</h2>
         <p className="mt-2 text-sm text-ink-soft">
-          登録した子供は年齢の計算と年表に使います。
+          登録した子供は年齢の計算と年表に使います。記録は削除しても残ります。
         </p>
+
+        <ul className="mt-4 divide-y divide-line">
+          {(children.data?.items ?? []).map((child) => {
+            const isEditing = editingChild === child.id;
+            const isDeleting = deletingChild === child.id;
+
+            if (isEditing) {
+              return (
+                <li key={child.id} className="py-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs text-ink-faint" htmlFor={`child-name-${child.id}`}>
+                        呼び名
+                      </label>
+                      <input
+                        id={`child-name-${child.id}`}
+                        value={editName}
+                        onChange={(event) => setEditName(event.target.value)}
+                        maxLength={40}
+                        className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base outline-none focus:border-clay sm:text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-ink-faint" htmlFor={`child-birth-${child.id}`}>
+                        生年月日
+                      </label>
+                      <input
+                        id={`child-birth-${child.id}`}
+                        type="date"
+                        value={editBirth}
+                        onChange={(event) => setEditBirth(event.target.value)}
+                        className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base outline-none focus:border-clay sm:text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveChild.mutate({ id: child.id, displayName: editName.trim(), birthDate: editBirth })
+                      }
+                      disabled={saveChild.isPending || editName.trim().length === 0}
+                      className={buttonClass("primary")}
+                    >
+                      {saveChild.isPending ? "保存中…" : "保存する"}
+                    </button>
+                    <button type="button" onClick={() => setEditingChild(null)} className={buttonClass("ghost")}>
+                      やめる
+                    </button>
+                  </div>
+                </li>
+              );
+            }
+
+            return (
+              <li key={child.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <div>
+                  <p className="text-sm font-medium">{child.displayName}</p>
+                  <p className="mt-0.5 text-xs text-ink-faint">
+                    {child.birthDate} ・ {formatAge(ageParts(child.birthDate, today))}
+                  </p>
+                </div>
+
+                {isDeleting ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => deleteChild.mutate(child.id)}
+                      disabled={deleteChild.isPending}
+                      className={`${buttonClass("primary")} bg-clay hover:bg-clay/80`}
+                    >
+                      {deleteChild.isPending ? "削除中…" : "本当に削除"}
+                    </button>
+                    <button type="button" onClick={() => setDeletingChild(null)} className={buttonClass("ghost")}>
+                      やめる
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingChild(child.id);
+                        setEditName(child.displayName);
+                        setEditBirth(child.birthDate);
+                      }}
+                      className={buttonClass("secondary")}
+                    >
+                      編集
+                    </button>
+                    <button type="button" onClick={() => setDeletingChild(child.id)} className={buttonClass("ghost")}>
+                      削除
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
         <Link to="/setup" className={`${buttonClass("secondary")} mt-4`}>
           子供を追加する
         </Link>

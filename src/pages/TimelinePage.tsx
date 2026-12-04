@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api/client";
-import type { Category, ExhibitSummary } from "@shared/types/api";
+import type { Category, Child, ExhibitSummary } from "@shared/types/api";
 import { buttonClass, Card, PageHeader, Spinner } from "@/components/common/ui";
 import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 
@@ -30,12 +30,20 @@ function groupByYear(items: ExhibitSummary[]): Array<[string, ExhibitSummary[]]>
 
 export function TimelinePage() {
   const [category, setCategory] = useState<string | null>(null);
+  const [childId, setChildId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
   const list = useQuery({
-    queryKey: ["timeline", category],
+    queryKey: ["timeline", category, childId],
     queryFn: () =>
-      api<ListResponse>(`/api/exhibits?limit=200${category ? `&category=${category}` : ""}`),
+      api<ListResponse>(
+        `/api/exhibits?limit=200${category ? `&category=${category}` : ""}${childId ? `&child=${childId}` : ""}`,
+      ),
+  });
+
+  const children = useQuery({
+    queryKey: ["children"],
+    queryFn: () => api<{ items: Child[] }>("/api/children"),
   });
 
   const stats = useQuery({
@@ -80,6 +88,32 @@ export function TimelinePage() {
             ))}
           </div>
         </Card>
+      ) : null}
+
+      {(children.data?.items.length ?? 0) > 1 ? (
+        <div className="mt-6 flex flex-wrap gap-2 border-b border-line pb-3">
+          <button
+            type="button"
+            onClick={() => setChildId(null)}
+            className={`rounded-full px-4 py-1.5 text-sm transition ${
+              childId === null ? "bg-moss text-paper" : "border border-line text-ink-soft"
+            }`}
+          >
+            みんな
+          </button>
+          {(children.data?.items ?? []).map((child) => (
+            <button
+              key={child.id}
+              type="button"
+              onClick={() => setChildId(child.id)}
+              className={`rounded-full px-4 py-1.5 text-sm transition ${
+                childId === child.id ? "bg-moss text-paper" : "border border-line text-ink-soft"
+              }`}
+            >
+              {child.displayName}
+            </button>
+          ))}
+        </div>
       ) : null}
 
       <div className="mt-6 flex flex-wrap gap-2">
