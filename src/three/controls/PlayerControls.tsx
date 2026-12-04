@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { WallBox } from "../museumLayout";
 import { useExplorationStore } from "@/stores/explorationStore";
+import { createFootsteps } from "./footsteps";
 
 const EYE_HEIGHT = 1.65;
 const PLAYER_RADIUS = 0.34;
@@ -25,6 +26,8 @@ interface PlayerControlsProps {
   /** ポインタロックが使えない環境向けのドラッグ視点 */
   fallback?: boolean;
   onLockFailed?: () => void;
+  /** 足音のオン・オフ */
+  sound?: boolean;
 }
 
 function blocked(x: number, z: number, colliders: WallBox[]): boolean {
@@ -91,6 +94,7 @@ export function PlayerControls({
   spawn = [0, 2.6],
   fallback = false,
   onLockFailed,
+  sound = true,
 }: PlayerControlsProps) {
   const { camera, gl } = useThree();
   const setFocused = useExplorationStore((state) => state.setFocused);
@@ -107,6 +111,21 @@ export function PlayerControls({
   const focusTimer = useRef(0);
   const frameCount = useRef(0);
   const dragDistance = useRef(0);
+  const baseFov = useRef<number | null>(null);
+  const bobPhase = useRef(0);
+  const stepDistance = useRef(0);
+  const footsteps = useMemo(() => createFootsteps(), []);
+  const reduceMotion = useRef(
+    typeof window !== "undefined"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+
+  useEffect(() => {
+    footsteps.setEnabled(sound);
+  }, [footsteps, sound]);
+
+  useEffect(() => () => footsteps.dispose(), [footsteps]);
 
   // 開発時の動作確認用（本番ビルドには含まれない）
   useEffect(() => {
@@ -152,6 +171,7 @@ export function PlayerControls({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (sound) footsteps.ensure();
       keys.current.add(event.code);
       if (event.code === "KeyE" && focusRef.current) {
         open(focusRef.current);
@@ -166,6 +186,7 @@ export function PlayerControls({
       pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.0022, -1.15, 1.15);
     };
     const onClick = () => {
+      if (sound) footsteps.ensure();
       if (fallback) {
         // ドラッグしていないクリックだけを「見る」とみなす
         if (dragDistance.current < 6 && focusRef.current) open(focusRef.current);
@@ -192,6 +213,7 @@ export function PlayerControls({
     let lastX = 0;
     let lastY = 0;
     const onPointerDown = (event: PointerEvent) => {
+      if (sound) footsteps.ensure();
       if (!fallback || event.button !== 0) return;
       dragging = true;
       dragDistance.current = 0;
@@ -238,7 +260,7 @@ export function PlayerControls({
       if (!fallback) setLocked(false);
       setFocused(null);
     };
-  }, [camera, gl, openDetail, setFocused, setLocked, fallback, onLockFailed]);
+  }, [camera, gl, openDetail, setFocused, setLocked, fallback, onLockFailed, footsteps, sound]);
 
   useFrame((_, delta) => {
     frameCount.current += 1;
@@ -287,7 +309,40 @@ export function PlayerControls({
       velocity.current.z = 0;
     }
 
-    camera.position.set(position.current.x, EYE_HEIGHT, position.current.z);
+    // 走ると視界がわずかに広がる
+    const planarSpeed = Math.hypot(velocity.current.x, velocity.current.z);
+    const running = (pressed.has("ShiftLeft") || pressed.has("ShiftRight")) && planarSpeed > 0.6;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      if (baseFov.current === null) baseFov.current = camera.fov;
+      const targetFov =
+        (baseFov.current ?? camera.fov) + (running ? 5.5 : planarSpeed > 0.6 ? 1.5 : 0);
+      if (Math.abs(camera.fov - targetFov) > 0.02) {
+        const fovLerp = 1 - Math.exp(-6 * dt);
+        camera.fov += (targetFov - camera.fov) * fovLerp;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    // 歩幅に合わせた頭の上下（酔いやすいのでごく僅か）
+    let bob = 0;
+    if (!reduceMotion.current && planarSpeed > 0.5) {
+      bobPhase.current += dt * (running ? 9.4 : 6.6);
+      bob = Math.sin(bobPhase.current) * (running ? 0.032 : 0.018);
+    }
+
+    // 足音
+    if (planarSpeed > 0.8) {
+      stepDistance.current += planarSpeed * dt;
+      const stride = running ? 2.9 : 2.05;
+      if (stepDistance.current >= stride) {
+        stepDistance.current = 0;
+        footsteps.play(running);
+      }
+    } else {
+      stepDistance.current = Math.min(stepDistance.current, 0.6);
+    }
+
+    camera.position.set(position.current.x, EYE_HEIGHT + bob, position.current.z);
     camera.rotation.set(pitch.current, yaw.current, 0);
 
     focusTimer.current += dt;

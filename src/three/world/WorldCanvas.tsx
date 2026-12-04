@@ -23,6 +23,7 @@ interface WorldCanvasProps {
   maxDpr?: number;
   fallback?: boolean;
   onLockFailed?: () => void;
+  sound?: boolean;
 }
 
 function WorldProbe() {
@@ -50,6 +51,7 @@ export function WorldCanvas({
   tier = "B",
   fallback = false,
   onLockFailed,
+  sound = true,
   focusedId,
   onSelect,
   shadows = false,
@@ -113,6 +115,7 @@ export function WorldCanvas({
           spawn={layout.spawn}
           fallback={fallback}
           onLockFailed={onLockFailed}
+          sound={sound}
         />
       ) : (
         <OrbitControls

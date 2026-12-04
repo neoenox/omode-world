@@ -13,6 +13,22 @@ const WorldCanvas = lazy(() =>
   import("@/three/world/WorldCanvas").then((module) => ({ default: module.WorldCanvas })),
 );
 
+function SpeakerIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h2.5L10 5v10L6.5 12H4z" />
+      {muted ? (
+        <path d="M13 8l4 4M17 8l-4 4" />
+      ) : (
+        <>
+          <path d="M12.6 7.4a3.4 3.4 0 0 1 0 5.2" />
+          <path d="M14.8 5.4a6.2 6.2 0 0 1 0 9.2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function WorldPage() {
   const profile = useDeviceProfile();
   const [searchParams] = useSearchParams();
@@ -31,6 +47,18 @@ export function WorldPage() {
   const [modeOverride, setModeOverride] = useState<WorldMode | null>(null);
   const [areaKey, setAreaKey] = useState<string>(searchParams.get("area") ?? "home");
   const [lockFailed, setLockFailed] = useState(false);
+  const [sound, setSound] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.localStorage.getItem("omode:sound") !== "off";
+  });
+
+  const toggleSound = () => {
+    setSound((current) => {
+      const next = !current;
+      window.localStorage.setItem("omode:sound", next ? "on" : "off");
+      return next;
+    });
+  };
   const mode: WorldMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
@@ -72,6 +100,7 @@ export function WorldPage() {
               tier={profile.tier}
               fallback={lockFailed}
               onLockFailed={() => setLockFailed(true)}
+              sound={sound}
               focusedId={focusedId}
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}
@@ -105,12 +134,24 @@ export function WorldPage() {
           ) : null}
         </div>
 
-        <Link
-          to="/"
-          className="pointer-events-auto rounded-full bg-black/30 px-4 py-2 text-xs text-white/90 backdrop-blur transition hover:bg-black/45"
-        >
-          戻る
-        </Link>
+        <div className="pointer-events-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={sound ? "足音を消す" : "足音を出す"}
+            aria-pressed={sound}
+            title={sound ? "足音を消す" : "足音を出す"}
+            className="grid size-9 place-items-center rounded-full bg-black/35 text-white/85 ring-1 ring-white/10 backdrop-blur transition hover:bg-black/50 hover:text-white"
+          >
+            <SpeakerIcon muted={!sound} />
+          </button>
+          <Link
+            to="/"
+            className="rounded-full bg-black/35 px-4 py-2 text-xs text-white/90 ring-1 ring-white/10 backdrop-blur transition hover:bg-black/50"
+          >
+            戻る
+          </Link>
+        </div>
       </header>
 
       {worldQuery.data ? (
@@ -159,7 +200,7 @@ export function WorldPage() {
       {mode === "walk" && lockFailed && !detailId ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
           <div className="rounded-full bg-black/45 px-5 py-2 text-xs text-white/85 backdrop-blur">
-            ドラッグで視点 / WASD で移動 / 中央の展示物をクリックで見る
+            ドラッグで視点 / WASD 移動 / Shift 走る / 中央の展示物をクリックで見る
           </div>
         </div>
       ) : null}
@@ -181,7 +222,7 @@ export function WorldPage() {
           <div className="pointer-events-none select-none rounded-full border border-white/15 bg-black/45 px-5 py-2.5 text-center text-white backdrop-blur">
             <p className="text-[13px] font-medium">クリックして世界を歩く</p>
             <p className="mt-0.5 text-[10.5px] text-white/60">
-              WASD 移動 / マウス 視点 / E またはクリックで見る / ESC で解除
+              WASD 移動 / Shift 走る / マウス 視点 / E で見る / ESC 解除
             </p>
           </div>
         </div>

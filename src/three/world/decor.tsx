@@ -301,7 +301,11 @@ export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassC
   return (
     <>
       {/* 地平線まで地面をつなぐ敷き（地形の縁を見せない） */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.05, 0]} receiveShadow>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={[0, areaKey === "discovery_isle" ? -0.24 : -0.05, 0]}
+        receiveShadow
+      >
         <planeGeometry args={[400, 400]} />
         <meshStandardMaterial
           color={
@@ -310,21 +314,23 @@ export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassC
               : areaKey === "memory_forest"
                 ? "#577346"
                 : areaKey === "discovery_isle"
-                  ? "#cdbb92"
+                  ? "#9ccbdd"
                   : "#7c9a61"
           }
           roughness={1}
         />
       </mesh>
 
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[size, size]} />
-        <meshStandardMaterial
-          map={isHome ? grass : areaKey === "art_town" ? stone : undefined}
-          color={isHome ? "#ffffff" : areaKey === "art_town" ? "#d8cdb8" : areaKey === "memory_forest" ? "#5f7f4e" : "#d9c79c"}
-          roughness={1}
-        />
-      </mesh>
+      {areaKey === "discovery_isle" ? null : (
+        <mesh rotation-x={-Math.PI / 2} receiveShadow>
+          <planeGeometry args={[size, size]} />
+          <meshStandardMaterial
+            map={isHome ? grass : areaKey === "art_town" ? stone : undefined}
+            color={isHome ? "#ffffff" : areaKey === "art_town" ? "#d8cdb8" : areaKey === "memory_forest" ? "#5f7f4e" : "#d9c79c"}
+            roughness={1}
+          />
+        </mesh>
+      )}
 
       {isHome ? (
         <>
@@ -873,6 +879,73 @@ export function MemoryForest() {
         </mesh>
       ))}
 
+      {/* 丘 */}
+      {[
+        [-13, -0.5, -10, 8, 3.2, 6],
+        [13, -0.6, -11, 9, 3.6, 7],
+        [0, -0.9, -18, 16, 4.2, 8],
+        [-16, -0.4, 4, 6, 2.4, 5],
+        [16, -0.5, 6, 7, 2.8, 6],
+        [-9, -0.3, 12, 5, 1.8, 4],
+      ].map(([x, y, z, sx, sy, sz], index) => (
+        <mesh key={`hill-${index}`} position={[x, y, z]} scale={[sx, sy, sz]} receiveShadow>
+          <sphereGeometry args={[1, 20, 14]} />
+          <meshStandardMaterial
+            color={index % 2 === 0 ? "#6f8d58" : "#78975f"}
+            roughness={1}
+            flatShading
+          />
+        </mesh>
+      ))}
+
+      {/* 岩 */}
+      {[
+        [-6.6, 1.8, 1.1],
+        [8.4, -1.4, 0.9],
+        [-9.4, 6.2, 0.7],
+        [6.2, 6.8, 0.8],
+      ].map(([x, z, scale], index) => (
+        <group key={`rock-${index}`} position={[x, 0, z]} scale={scale}>
+          <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+            <dodecahedronGeometry args={[0.8, 0]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#8d887c" : "#9a9488"} roughness={1} />
+          </mesh>
+          <mesh position={[0.55, 0.12, 0.35]} scale={0.45} castShadow>
+            <dodecahedronGeometry args={[0.8, 0]} />
+            <meshStandardMaterial color="#a29c8e" roughness={1} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* シダ */}
+      {[
+        [-3.2, 3.4],
+        [3.6, 3.2],
+        [-6.4, -2.4],
+        [7.2, 1.6],
+        [-1.2, 6.2],
+        [2.2, 6.6],
+        [-8.6, 4.2],
+        [8.8, 4.6],
+      ].map(([x, z], index) => (
+        <group key={`fern-${index}`} position={[x, 0, z]}>
+          {Array.from({ length: 6 }, (_, blade) => {
+            const angle = (blade / 6) * Math.PI * 2 + index;
+            return (
+              <mesh
+                key={blade}
+                position={[Math.cos(angle) * 0.18, 0.16, Math.sin(angle) * 0.18]}
+                rotation={[0.5, -angle, 0.4]}
+                scale={[0.28, 0.5, 0.1]}
+              >
+                <coneGeometry args={[0.5, 1, 4]} />
+                <meshStandardMaterial color={index % 2 === 0 ? "#4f7a42" : "#5b8a4a"} roughness={1} />
+              </mesh>
+            );
+          })}
+        </group>
+      ))}
+
       <Fireflies />
     </group>
   );
@@ -966,6 +1039,75 @@ function Waterfall({ position }: { position: [number, number, number] }) {
   );
 }
 
+/** 滝の飛沫。小さな粒を上向きに散らして、また落とす。 */
+function WaterSpray({
+  position,
+  count = 34,
+}: {
+  position: [number, number, number];
+  count?: number;
+}) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const particles = useMemo(
+    () =>
+      Array.from({ length: count }, (_, index) => ({
+        t: index / count,
+        speed: 0.75 + (((index * 37) % 100) / 100) * 0.6,
+        angle: index * 2.39996,
+        radius: 0.12 + (((index * 29) % 100) / 100) * 0.32,
+      })),
+    [count],
+  );
+
+  useFrame((_, delta) => {
+    const instance = mesh.current;
+    if (!instance) return;
+    particles.forEach((particle, index) => {
+      particle.t += delta * particle.speed * 0.85;
+      if (particle.t > 1) {
+        particle.t -= 1;
+        particle.angle += 0.9;
+      }
+      const progress = particle.t;
+      const spread = particle.radius + progress * 0.5;
+      const height = Math.sin(progress * Math.PI) * 0.42 + 0.04;
+      dummy.position.set(
+        Math.cos(particle.angle) * spread,
+        height,
+        Math.sin(particle.angle) * spread,
+      );
+      dummy.scale.setScalar(0.016 + (1 - progress) * 0.032);
+      dummy.updateMatrix();
+      instance.setMatrixAt(index, dummy.matrix);
+    });
+    instance.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group position={position}>
+      <instancedMesh
+        ref={mesh}
+        args={[undefined, undefined, count]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[1, 6, 5]} />
+        <meshBasicMaterial
+          color="#eef9ff"
+          transparent
+          opacity={0.7}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <mesh position={[0, 0.12, 0]} scale={[1.15, 0.32, 1.15]}>
+        <sphereGeometry args={[1, 16, 10]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.14} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 export function DiscoveryIsle() {
   return (
     <group>
@@ -1007,6 +1149,7 @@ export function DiscoveryIsle() {
 
       {/* 滝 */}
       <Waterfall position={[1.8, 1.35, 0.75]} />
+      <WaterSpray position={[1.8, 0.18, 1.32]} />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
         <ringGeometry args={[8.6, 9.2, 56]} />
         <meshStandardMaterial color="#f0e2c4" roughness={1} transparent opacity={0.8} />
@@ -1035,6 +1178,40 @@ export function DiscoveryIsle() {
           </mesh>
         </group>
       ))}
+
+      {/* 潮だまり */}
+      {[
+        [-4.2, 6.4, 0.9],
+        [3.4, 6.9, 0.7],
+        [-6.8, -1.2, 0.6],
+      ].map(([x, z, radius], index) => (
+        <group key={`pool-${index}`} position={[x, 0, z]}>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
+            <circleGeometry args={[radius, 22]} />
+            <meshStandardMaterial color="#9fd3e6" roughness={0.25} metalness={0.15} transparent opacity={0.85} />
+          </mesh>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.015, 0]}>
+            <ringGeometry args={[radius, radius * 1.18, 22]} />
+            <meshStandardMaterial color="#f0e2c4" roughness={1} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* 波打ち際の小石 */}
+      {Array.from({ length: 10 }, (_, index) => {
+        const angle = (index / 10) * Math.PI * 2 + 0.3;
+        return (
+          <mesh
+            key={`pebble-${index}`}
+            position={[Math.cos(angle) * 8.7, 0.06, Math.sin(angle) * 8.7]}
+            scale={0.16 + (index % 3) * 0.05}
+            castShadow
+          >
+            <dodecahedronGeometry args={[1, 0]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#b7b0a1" : "#c6bfaf"} roughness={1} />
+          </mesh>
+        );
+      })}
 
       <Palm position={[-5.5, 0, 1.2]} rotationY={0.4} scale={0.95} />
       <Palm position={[5.6, 0, 2.4]} rotationY={-0.6} scale={0.85} />
