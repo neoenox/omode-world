@@ -1,0 +1,823 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
+import {
+  grassTexture,
+  plasterTexture,
+  roofTexture,
+  shadowTexture,
+  stoneTexture,
+  woodTexture,
+} from "./textures";
+
+/** 接地影。丸い柔らかい影を足元に落として立体感を出す。 */
+export function ContactShadow({
+  x = 0,
+  z = 0,
+  size = 3,
+  opacity = 0.55,
+}: {
+  x?: number;
+  z?: number;
+  size?: number;
+  opacity?: number;
+}) {
+  const texture = useMemo(() => shadowTexture(), []);
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[x, 0.014, z]}>
+      <planeGeometry args={[size, size]} />
+      <meshBasicMaterial map={texture} transparent opacity={opacity} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
+function Sky() {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          topColor: { value: new THREE.Color("#6fa8dd") },
+          bottomColor: { value: new THREE.Color("#e6f1f7") },
+          offset: { value: 0.12 },
+          exponent: { value: 0.85 },
+        },
+        vertexShader: `
+          varying vec3 vWorldPosition;
+          void main() {
+            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPosition.xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 bottomColor;
+          uniform float offset;
+          uniform float exponent;
+          varying vec3 vWorldPosition;
+          void main() {
+            float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
+            gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+          }
+        `,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  );
+
+  return (
+    <mesh material={material}>
+      <sphereGeometry args={[130, 32, 16]} />
+    </mesh>
+  );
+}
+
+export { Sky };
+
+function PathStones() {
+  const stones = useMemo(() => {
+    const items: Array<{ x: number; z: number; w: number; d: number; rot: number; shade: string }> = [];
+    for (let index = 0; index < 12; index += 1) {
+      const z = WORLD_LAYOUT.path.from - 0.6 - index * 1.22;
+      items.push({
+        x: (index % 2 === 0 ? -1 : 1) * 0.16,
+        z,
+        w: 1.5 + (index % 3) * 0.12,
+        d: 1.0,
+        rot: (index % 4) * 0.03,
+        shade: index % 3 === 0 ? "#d8ccb6" : index % 3 === 1 ? "#cfc2a9" : "#c6b89f",
+      });
+    }
+    return items;
+  }, []);
+
+  return (
+    <group>
+      {stones.map((stone, index) => (
+        <mesh
+          key={index}
+          rotation-x={-Math.PI / 2}
+          rotation-z={stone.rot}
+          position={[stone.x, 0.016, stone.z]}
+          receiveShadow
+        >
+          <planeGeometry args={[stone.w, stone.d]} />
+          <meshStandardMaterial color={stone.shade} roughness={1} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function GrassTufts() {
+  const tufts = useMemo(
+    () =>
+      Array.from({ length: 54 }, (_, index) => {
+        const angle = index * 2.399;
+        const radius = 5.5 + (index % 13) * 1.5;
+        return {
+          x: Math.cos(angle) * radius,
+          z: Math.sin(angle) * radius * 0.85 + 3,
+          scale: 0.7 + (index % 5) * 0.16,
+          shade: index % 3 === 0 ? "#6c8a52" : index % 3 === 1 ? "#7d9b62" : "#5f7d48",
+        };
+      }),
+    [],
+  );
+
+  return (
+    <group>
+      {tufts.map((tuft, index) => {
+        if (Math.abs(tuft.x) < 1.4 && tuft.z < 12 && tuft.z > -2.6) return null;
+        return (
+          <group key={index} position={[tuft.x, 0, tuft.z]} scale={tuft.scale}>
+            {[0, 1, 2].map((blade) => (
+              <mesh key={blade} position={[(blade - 1) * 0.08, 0.13, blade * 0.04]} rotation-y={blade * 0.5}>
+                <coneGeometry args={[0.045, 0.28 + blade * 0.04, 4]} />
+                <meshStandardMaterial color={tuft.shade} roughness={1} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+export function Ground({ areaKey }: { areaKey: string }) {
+  const size = AREA_LAYOUT[areaKey]?.ground ?? WORLD_LAYOUT.ground;
+  const isHome = areaKey === "home" || areaKey === "garden";
+  const grass = useMemo(() => grassTexture(), []);
+  const stone = useMemo(() => stoneTexture(), []);
+
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[size, size]} />
+        <meshStandardMaterial
+          map={isHome ? grass : areaKey === "art_town" ? stone : undefined}
+          color={isHome ? "#ffffff" : areaKey === "art_town" ? "#d8cdb8" : areaKey === "memory_forest" ? "#5f7f4e" : "#d9c79c"}
+          roughness={1}
+        />
+      </mesh>
+
+      {isHome ? (
+        <>
+          <PathStones />
+          <GrassTufts />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function GableEnd({ width, height, z }: { width: number; height: number; z: number }) {
+  const geometry = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-width / 2, 0);
+    shape.lineTo(width / 2, 0);
+    shape.lineTo(0, height);
+    shape.closePath();
+    return new THREE.ShapeGeometry(shape);
+  }, [width, height]);
+
+  return (
+    <mesh geometry={geometry} position={[0, 0, z]}>
+      <meshStandardMaterial color="#efe2cd" side={THREE.DoubleSide} roughness={0.95} />
+    </mesh>
+  );
+}
+
+export function House() {
+  const { house } = WORLD_LAYOUT;
+  const plaster = useMemo(() => plasterTexture(), []);
+  const wood = useMemo(() => woodTexture(), []);
+  const roof = useMemo(() => roofTexture(), []);
+
+  const halfWidth = house.width / 2 + 0.55;
+  const roofHeight = 2.2;
+  const slopeLength = Math.hypot(halfWidth, roofHeight);
+  const slopeAngle = Math.atan2(roofHeight, halfWidth);
+  const roofDepth = house.depth + 1.0;
+
+  return (
+    <group position={[house.x, 0, house.z]}>
+      {/* 壁 */}
+      <mesh position={[0, house.height / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[house.width, house.height, house.depth]} />
+        <meshStandardMaterial map={plaster} color="#ffffff" roughness={0.95} />
+      </mesh>
+
+      {/* 基礎と帯 */}
+      <mesh position={[0, 0.09, 0]} receiveShadow>
+        <boxGeometry args={[house.width + 0.14, 0.18, house.depth + 0.14]} />
+        <meshStandardMaterial color="#c9b9a1" roughness={1} />
+      </mesh>
+      {[house.height - 0.12].map((y) => (
+        <mesh key="band" position={[0, y, 0]}>
+          <boxGeometry args={[house.width + 0.06, 0.12, house.depth + 0.06]} />
+          <meshStandardMaterial color="#e0d2bc" roughness={1} />
+        </mesh>
+      ))}
+
+      {/* 屋根（切妻） */}
+      <group position={[0, house.height, 0]}>
+        <mesh position={[-halfWidth / 2, roofHeight / 2, 0]} rotation-z={slopeAngle} castShadow receiveShadow>
+          <boxGeometry args={[slopeLength, 0.16, roofDepth]} />
+          <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
+        </mesh>
+        <mesh position={[halfWidth / 2, roofHeight / 2, 0]} rotation-z={-slopeAngle} castShadow receiveShadow>
+          <boxGeometry args={[slopeLength, 0.16, roofDepth]} />
+          <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, roofHeight + 0.02, 0]} rotation-x={0} castShadow>
+          <boxGeometry args={[0.26, 0.16, roofDepth]} />
+          <meshStandardMaterial color="#7d3c2c" roughness={0.85} />
+        </mesh>
+        <GableEnd width={house.width} height={roofHeight} z={house.depth / 2 - 0.01} />
+        <GableEnd width={house.width} height={roofHeight} z={-house.depth / 2 + 0.01} />
+
+        {/* 煙突 */}
+        <mesh position={[house.width / 2 - 1.1, roofHeight * 0.72, -1.2]} castShadow>
+          <boxGeometry args={[0.62, 1.7, 0.62]} />
+          <meshStandardMaterial color="#b98a6e" roughness={0.95} />
+        </mesh>
+        <mesh position={[house.width / 2 - 1.1, roofHeight * 0.72 + 0.9, -1.2]}>
+          <boxGeometry args={[0.78, 0.12, 0.78]} />
+          <meshStandardMaterial color="#8f6a52" roughness={1} />
+        </mesh>
+
+        {/* 屋根裏の丸窓 */}
+        <mesh position={[0, 0.85, house.depth / 2 + 0.02]}>
+          <circleGeometry args={[0.34, 20]} />
+          <meshStandardMaterial color="#9fc6d8" emissive="#ffe9c0" emissiveIntensity={0.35} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.85, house.depth / 2 + 0.06]}>
+          <torusGeometry args={[0.34, 0.05, 8, 20]} />
+          <meshStandardMaterial color="#f6ecd9" roughness={0.8} />
+        </mesh>
+      </group>
+
+      {/* ドア */}
+      <group position={[0, 0, house.depth / 2]}>
+        <mesh position={[0, 1.08, 0.03]}>
+          <boxGeometry args={[1.42, 2.28, 0.08]} />
+          <meshStandardMaterial color="#f6ecd9" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 1.05, 0.08]} castShadow>
+          <boxGeometry args={[1.18, 2.1, 0.08]} />
+          <meshStandardMaterial map={wood} color="#8a6a4f" roughness={0.7} />
+        </mesh>
+        {[1.45, 0.62].map((y) => (
+          <mesh key={y} position={[0, y, 0.13]}>
+            <boxGeometry args={[0.92, 0.06, 0.02]} />
+            <meshStandardMaterial color="#6d4f39" roughness={0.8} />
+          </mesh>
+        ))}
+        <mesh position={[0.4, 1.02, 0.14]}>
+          <sphereGeometry args={[0.055, 10, 8]} />
+          <meshStandardMaterial color="#d8b25c" metalness={0.6} roughness={0.35} />
+        </mesh>
+        {/* ポーチの屋根と灯り */}
+        <mesh position={[0, 2.52, 0.42]} rotation-x={-0.12} castShadow>
+          <boxGeometry args={[1.9, 0.1, 1.0]} />
+          <meshStandardMaterial map={roof} color="#ffffff" roughness={0.9} />
+        </mesh>
+        {[-0.72, 0.72].map((x) => (
+          <mesh key={x} position={[x, 2.3, 0.34]} rotation-x={0.5}>
+            <boxGeometry args={[0.06, 0.5, 0.06]} />
+            <meshStandardMaterial color="#7d3c2c" roughness={0.9} />
+          </mesh>
+        ))}
+        <mesh position={[0.86, 1.95, 0.12]}>
+          <sphereGeometry args={[0.13, 12, 10]} />
+          <meshStandardMaterial color="#ffe6b0" emissive="#ffd28a" emissiveIntensity={0.9} />
+        </mesh>
+        <pointLight position={[0.86, 1.95, 0.3]} intensity={4} distance={4} decay={2} color="#ffd9a0" />
+        {/* 踏み石 */}
+        <mesh position={[0, 0.06, 0.55]} receiveShadow>
+          <boxGeometry args={[1.7, 0.12, 0.7]} />
+          <meshStandardMaterial color="#c9bba4" roughness={1} />
+        </mesh>
+      </group>
+
+      {/* 窓（側面） */}
+      {[-1, 1].map((side) => (
+        <group
+          key={side}
+          position={[side * (house.width / 2 + 0.03), 1.95, -0.6]}
+          rotation-y={(side * Math.PI) / 2}
+        >
+          <mesh>
+            <boxGeometry args={[1.46, 1.26, 0.08]} />
+            <meshStandardMaterial color="#f8f0e2" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0, 0.03]}>
+            <boxGeometry args={[1.2, 1.0, 0.05]} />
+            <meshStandardMaterial color="#9fc6d8" emissive="#ffe9c0" emissiveIntensity={0.28} roughness={0.18} metalness={0.15} />
+          </mesh>
+          <mesh position={[0, 0, 0.07]}>
+            <boxGeometry args={[0.05, 1.0, 0.02]} />
+            <meshStandardMaterial color="#f8f0e2" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.18, 0.07]}>
+            <boxGeometry args={[1.2, 0.05, 0.02]} />
+            <meshStandardMaterial color="#f8f0e2" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.7, 0.05]}>
+            <boxGeometry args={[1.6, 0.1, 0.22]} />
+            <meshStandardMaterial color="#efe2cd" roughness={1} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* 背面の窓 */}
+      <group position={[0, 2.0, -house.depth / 2 - 0.03]} rotation-y={Math.PI}>
+        <mesh>
+          <boxGeometry args={[1.3, 1.1, 0.08]} />
+          <meshStandardMaterial color="#f8f0e2" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 0, 0.03]}>
+          <boxGeometry args={[1.05, 0.85, 0.05]} />
+          <meshStandardMaterial color="#9fc6d8" emissive="#ffe9c0" emissiveIntensity={0.2} roughness={0.2} />
+        </mesh>
+      </group>
+
+      <ContactShadow x={0} z={0.6} size={12} opacity={0.35} />
+    </group>
+  );
+}
+
+function TreeCanopy() {
+  const blobs: Array<[number, number, number, number, string]> = [
+    [0, 3.5, 0, 1.65, "#4f7a42"],
+    [-1.15, 3.1, 0.35, 1.15, "#5f8c4c"],
+    [1.0, 3.2, -0.35, 1.2, "#557f45"],
+    [0.15, 4.35, 0.15, 0.95, "#63935a"],
+    [-0.5, 3.9, -0.9, 0.85, "#4a7340"],
+    [0.75, 3.95, 0.75, 0.8, "#5a8649"],
+  ];
+
+  return (
+    <group>
+      {blobs.map(([x, y, z, radius, color], index) => (
+        <mesh key={index} position={[x, y, z]} castShadow>
+          <sphereGeometry args={[radius, 16, 12]} />
+          <meshStandardMaterial color={color} roughness={0.95} flatShading={index % 2 === 0} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function Tree({ x = WORLD_LAYOUT.tree.x, z = WORLD_LAYOUT.tree.z, scale = 1 }: { x?: number; z?: number; scale?: number }) {
+  const bark = useMemo(() => woodTexture(), []);
+  return (
+    <group position={[x, 0, z]} scale={scale}>
+      <mesh position={[0, 1.5, 0]} castShadow>
+        <cylinderGeometry args={[0.26, 0.42, 3.0, 10]} />
+        <meshStandardMaterial map={bark} color="#8a6a4f" roughness={0.95} />
+      </mesh>
+      {/* 枝 */}
+      <mesh position={[-0.5, 2.5, 0.1]} rotation-z={0.7} castShadow>
+        <cylinderGeometry args={[0.09, 0.15, 1.3, 6]} />
+        <meshStandardMaterial color="#7a5a3f" roughness={0.95} />
+      </mesh>
+      <mesh position={[0.5, 2.6, -0.15]} rotation-z={-0.65} castShadow>
+        <cylinderGeometry args={[0.08, 0.14, 1.2, 6]} />
+        <meshStandardMaterial color="#7a5a3f" roughness={0.95} />
+      </mesh>
+      {/* 根 */}
+      {[0, 2.1, 4.2].map((angle) => (
+        <mesh key={angle} position={[Math.cos(angle) * 0.4, 0.08, Math.sin(angle) * 0.4]} rotation-y={angle}>
+          <coneGeometry args={[0.16, 0.42, 5]} />
+          <meshStandardMaterial color="#6d4f39" roughness={1} />
+        </mesh>
+      ))}
+      <TreeCanopy />
+      <ContactShadow x={0} z={0.4} size={5.5} opacity={0.4} />
+    </group>
+  );
+}
+
+export function Fence() {
+  const { fence } = WORLD_LAYOUT;
+  const wood = useMemo(() => woodTexture(), []);
+  const posts = Array.from({ length: 12 }, (_, index) => fence.xMin + (index * (fence.xMax - fence.xMin)) / 11);
+
+  return (
+    <group>
+      {posts.map((x) => (
+        <group key={x} position={[x, 0, fence.z]}>
+          <mesh position={[0, 0.42, 0]} castShadow>
+            <boxGeometry args={[0.13, 0.95, 0.13]} />
+            <meshStandardMaterial map={wood} color="#d8c9ae" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.98, 0]}>
+            <coneGeometry args={[0.12, 0.16, 4]} />
+            <meshStandardMaterial color="#c8b795" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+      {[0.35, 0.72].map((y) => (
+        <mesh key={y} position={[0, y, fence.z]}>
+          <boxGeometry args={[fence.xMax - fence.xMin, 0.075, 0.06]} />
+          <meshStandardMaterial map={wood} color="#d8c9ae" roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Bench({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+  const wood = useMemo(() => woodTexture(), []);
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position={[0, 0.44, 0]} castShadow>
+        <boxGeometry args={[1.8, 0.08, 0.5]} />
+        <meshStandardMaterial map={wood} color="#a8886a" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.8, -0.21]} castShadow>
+        <boxGeometry args={[1.8, 0.42, 0.06]} />
+        <meshStandardMaterial map={wood} color="#a8886a" roughness={0.85} />
+      </mesh>
+      {[-0.72, 0.72].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.22, 0]}>
+            <boxGeometry args={[0.08, 0.44, 0.44]} />
+            <meshStandardMaterial color="#6d4f39" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+      <ContactShadow z={0} size={2.6} opacity={0.32} />
+    </group>
+  );
+}
+
+function Planter({ position }: { position: [number, number, number] }) {
+  const wood = useMemo(() => woodTexture(), []);
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.24, 0]} castShadow>
+        <boxGeometry args={[0.9, 0.48, 0.6]} />
+        <meshStandardMaterial map={wood} color="#9a7857" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.49, 0]}>
+        <boxGeometry args={[0.8, 0.05, 0.5]} />
+        <meshStandardMaterial color="#4f3a2a" roughness={1} />
+      </mesh>
+      {[-0.2, 0.05, 0.24].map((x, index) => (
+        <group key={x} position={[x, 0.52, (index % 2 === 0 ? -0.1 : 0.12)]}>
+          <mesh position={[0, 0.16, 0]}>
+            <cylinderGeometry args={[0.015, 0.02, 0.32, 4]} />
+            <meshStandardMaterial color="#5f7d43" roughness={1} />
+          </mesh>
+          <mesh position={[0, 0.34, 0]}>
+            <sphereGeometry args={[0.12, 8, 6]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#6f9c58" : "#7fae63"} roughness={1} />
+          </mesh>
+          <mesh position={[0.02, 0.44, 0]}>
+            <sphereGeometry args={[0.055, 8, 6]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#e7a0b4" : "#f0c86a"} roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Easel({ position, rotationY = 0, color = "#f6efe3" }: { position: [number, number, number]; rotationY?: number; color?: string }) {
+  const wood = useMemo(() => woodTexture(), []);
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position={[0, 0.72, 0]} rotation-x={0.12} castShadow>
+        <boxGeometry args={[1.1, 0.8, 0.05]} />
+        <meshStandardMaterial color={color} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 1.12, -0.02]} rotation-x={0.12} castShadow>
+        <boxGeometry args={[1.18, 0.06, 0.08]} />
+        <meshStandardMaterial map={wood} color="#8a6a4f" roughness={0.9} />
+      </mesh>
+      {[-0.45, 0.45].map((x) => (
+        <mesh key={x} position={[x, 0.55, 0.08]} rotation-z={x > 0 ? -0.12 : 0.12}>
+          <boxGeometry args={[0.06, 1.2, 0.06]} />
+          <meshStandardMaterial map={wood} color="#8a6a4f" roughness={0.9} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.5, -0.35]} rotation-x={-0.35}>
+        <boxGeometry args={[0.06, 1.15, 0.06]} />
+        <meshStandardMaterial map={wood} color="#8a6a4f" roughness={0.9} />
+      </mesh>
+      <ContactShadow size={1.8} opacity={0.3} />
+    </group>
+  );
+}
+
+function StringLights({ from, to, height, count = 9 }: { from: [number, number]; to: [number, number]; height: number; count?: number }) {
+  const bulbs = useMemo(
+    () =>
+      Array.from({ length: count }, (_, index) => {
+        const t = (index + 1) / (count + 1);
+        const x = from[0] + (to[0] - from[0]) * t;
+        const z = from[1] + (to[1] - from[1]) * t;
+        const sag = Math.sin(Math.PI * t) * 0.5;
+        return { x, y: height - sag, z };
+      }),
+    [from, to, height, count],
+  );
+
+  return (
+    <group>
+      {bulbs.map((bulb, index) => (
+        <mesh key={index} position={[bulb.x, bulb.y, bulb.z]}>
+          <sphereGeometry args={[0.07, 8, 6]} />
+          <meshStandardMaterial color="#ffe6b0" emissive="#ffd28a" emissiveIntensity={1.4} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function ArtTown() {
+  const plaster = useMemo(() => plasterTexture(), []);
+  const stone = useMemo(() => stoneTexture(), []);
+
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.013, 3.5]}>
+        <planeGeometry args={[7, 18]} />
+        <meshStandardMaterial map={stone} color="#e3d9c8" roughness={1} />
+      </mesh>
+
+      {[
+        { x: 0, z: -6.3, width: 17, depth: 0.5 },
+        { x: -8.5, z: -1, width: 0.5, depth: 11 },
+        { x: 8.5, z: -1, width: 0.5, depth: 11 },
+      ].map((wall, index) => (
+        <group key={index}>
+          <mesh position={[wall.x, 2, wall.z]} castShadow receiveShadow>
+            <boxGeometry args={[wall.width, 4, wall.depth]} />
+            <meshStandardMaterial map={plaster} color="#ffffff" roughness={0.95} />
+          </mesh>
+          <mesh position={[wall.x, 0.22, wall.z]}>
+            <boxGeometry args={[wall.width + 0.1, 0.44, wall.depth + 0.1]} />
+            <meshStandardMaterial color="#bfae94" roughness={1} />
+          </mesh>
+          <mesh position={[wall.x, 4.06, wall.z]}>
+            <boxGeometry args={[wall.width + 0.16, 0.14, wall.depth + 0.16]} />
+            <meshStandardMaterial color="#e6dac6" roughness={1} />
+          </mesh>
+        </group>
+      ))}
+
+      {[
+        [-6.5, 6.5],
+        [6.5, 6.5],
+        [-6.5, 2.5],
+        [6.5, 2.5],
+      ].map(([x, z], index) => (
+        <group key={index} position={[x, 0, z]}>
+          <mesh position={[0, 1.4, 0]}>
+            <cylinderGeometry args={[0.09, 0.13, 2.8, 8]} />
+            <meshStandardMaterial color="#4d3a2a" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 2.86, 0]}>
+            <sphereGeometry args={[0.2, 10, 8]} />
+            <meshStandardMaterial color="#ffe6b0" emissive="#ffd28a" emissiveIntensity={0.8} />
+          </mesh>
+          <ContactShadow size={1.2} opacity={0.35} />
+        </group>
+      ))}
+
+      <StringLights from={[-6.5, 6.5]} to={[6.5, 6.5]} height={3.3} count={13} />
+      <StringLights from={[-6.5, 2.5]} to={[6.5, 2.5]} height={3.3} count={13} />
+
+      <Easel position={[-5.2, 0, 4.2]} rotationY={0.5} />
+      <Easel position={[5.4, 0, 4.8]} rotationY={-0.55} color="#f2e7d4" />
+      <Bench position={[0, 0, 2.2]} rotationY={Math.PI} />
+      <Planter position={[-3.4, 0, 6.8]} />
+      <Planter position={[3.4, 0, 6.8]} />
+    </group>
+  );
+}
+
+function Mushroom({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.12, 0]}>
+        <cylinderGeometry args={[0.05, 0.07, 0.24, 6]} />
+        <meshStandardMaterial color="#f0e6d2" roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.27, 0]}>
+        <sphereGeometry args={[0.17, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color="#c9563f" roughness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+function Fireflies({ count = 14 }: { count?: number }) {
+  const group = useRef<THREE.Group>(null);
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: count }, () => ({
+        x: (Math.random() - 0.5) * 14,
+        z: (Math.random() - 0.5) * 10 + 1,
+        y: 0.8 + Math.random() * 1.8,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.4 + Math.random() * 0.6,
+      })),
+    [count],
+  );
+
+  useFrame(({ clock }) => {
+    const time = clock.elapsedTime;
+    group.current?.children.forEach((child, index) => {
+      const seed = seeds[index];
+      if (!seed) return;
+      child.position.y = seed.y + Math.sin(time * seed.speed + seed.phase) * 0.25;
+      const material = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      material.emissiveIntensity = 0.8 + Math.sin(time * 1.6 + seed.phase) * 0.6;
+    });
+  });
+
+  return (
+    <group ref={group}>
+      {seeds.map((seed, index) => (
+        <mesh key={index} position={[seed.x, seed.y, seed.z]}>
+          <sphereGeometry args={[0.05, 6, 6]} />
+          <meshStandardMaterial color="#fdf0a8" emissive="#ffe066" emissiveIntensity={1} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function MemoryForest() {
+  return (
+    <group>
+      <Tree x={-4} z={0} scale={1.05} />
+      <Tree x={0} z={-1.2} scale={1.15} />
+      <Tree x={4} z={0} scale={1.0} />
+      <Tree x={-7.5} z={-4} scale={0.8} />
+      <Tree x={7.5} z={-4} scale={0.85} />
+
+      {[
+        [-2.2, 0, 1.4, 1],
+        [-1.6, 0, 2.2, 0.8],
+        [2.4, 0, 1.2, 1.1],
+        [3.1, 0, 2.4, 0.7],
+        [-5.2, 0, 2.6, 0.9],
+        [5.6, 0, 2.2, 0.85],
+      ].map(([x, , z, scale], index) => (
+        <Mushroom key={index} position={[x, 0, z]} scale={scale} />
+      ))}
+
+      {[
+        [-2, 3.2],
+        [1.5, 4],
+        [-5, 5],
+        [5, 4.4],
+      ].map(([x, z], index) => (
+        <mesh key={index} rotation-x={-Math.PI / 2} position={[x, 0.012, z]}>
+          <circleGeometry args={[1.2 + index * 0.2, 20]} />
+          <meshStandardMaterial color="#4d6b40" roughness={1} />
+        </mesh>
+      ))}
+
+      <Fireflies />
+    </group>
+  );
+}
+
+function Palm({ position, rotationY = 0, scale = 1 }: { position: [number, number, number]; rotationY?: number; scale?: number }) {
+  return (
+    <group position={position} rotation-y={rotationY} scale={scale}>
+      <mesh position={[0, 1.55, 0]} rotation-z={0.1} castShadow>
+        <cylinderGeometry args={[0.13, 0.24, 3.1, 8]} />
+        <meshStandardMaterial color="#8a6a4f" roughness={0.95} />
+      </mesh>
+      {Array.from({ length: 7 }, (_, index) => {
+        const angle = (index / 7) * Math.PI * 2;
+        return (
+          <mesh
+            key={index}
+            position={[Math.cos(angle) * 0.75, 3.15 - index * 0.02, Math.sin(angle) * 0.75]}
+            rotation={[0.15, -angle, 0.35]}
+            scale={[1, 0.18, 0.42]}
+            castShadow
+          >
+            <sphereGeometry args={[0.85, 8, 6]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#4f7a42" : "#5f8c4c"} roughness={0.95} />
+          </mesh>
+        );
+      })}
+      <mesh position={[0, 2.95, 0]}>
+        <sphereGeometry args={[0.22, 8, 6]} />
+        <meshStandardMaterial color="#8a6a4f" roughness={0.9} />
+      </mesh>
+      <ContactShadow size={3.4} opacity={0.32} />
+    </group>
+  );
+}
+
+function Shell({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
+  return (
+    <group position={position} rotation-y={rotation} scale={0.6}>
+      <mesh rotation-x={-0.2} scale={[1, 0.5, 1]}>
+        <sphereGeometry args={[0.12, 8, 6, 0, Math.PI]} />
+        <meshStandardMaterial color="#f6e8dc" roughness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+export function DiscoveryIsle() {
+  const water = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#6fa8c8",
+        roughness: 0.28,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.92,
+      }),
+    [],
+  );
+
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.08, 0]} material={water}>
+        <circleGeometry args={[26, 56]} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0]}>
+        <circleGeometry args={[9, 56]} />
+        <meshStandardMaterial color="#d9c79c" roughness={1} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
+        <ringGeometry args={[8.6, 9.2, 56]} />
+        <meshStandardMaterial color="#f0e2c4" roughness={1} transparent opacity={0.8} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]}>
+        <ringGeometry args={[9.2, 10.4, 56]} />
+        <meshStandardMaterial color="#e8f4f8" roughness={1} transparent opacity={0.4} />
+      </mesh>
+
+      {[
+        [-7.2, 3.6, 0.6],
+        [6.8, 4.6, 0.5],
+        [6.4, -2.6, 0.45],
+        [-6.6, -3.4, 0.55],
+        [1.6, 7.4, 0.4],
+        [-2.4, -6.2, 0.45],
+      ].map(([x, z, scale], index) => (
+        <group key={index} position={[x, 0, z]} scale={scale}>
+          <mesh position={[0, 0.35, 0]} castShadow>
+            <dodecahedronGeometry args={[0.9, 0]} />
+            <meshStandardMaterial color={index % 2 === 0 ? "#9a9488" : "#8d887c"} roughness={1} />
+          </mesh>
+          <mesh position={[0.5, 0.15, 0.3]} scale={0.5} castShadow>
+            <dodecahedronGeometry args={[0.9, 0]} />
+            <meshStandardMaterial color="#a8a294" roughness={1} />
+          </mesh>
+        </group>
+      ))}
+
+      <Palm position={[-5.5, 0, 1.2]} rotationY={0.4} scale={0.95} />
+      <Palm position={[5.6, 0, 2.4]} rotationY={-0.6} scale={0.85} />
+      <Palm position={[-3.0, 0, 5.2]} rotationY={1.1} scale={0.7} />
+
+      {[
+        [-1.6, 1.2, 0.2],
+        [-1.2, 1.6, 0.9],
+        [1.8, 2.2, -0.3],
+        [2.4, 1.4, 0.6],
+        [-2.8, 2.8, 1.2],
+        [0.6, 3.4, 0.4],
+        [3.6, 3.8, -0.8],
+        [-0.4, 4.6, 1.4],
+      ].map(([x, z, rot], index) => (
+        <Shell key={index} position={[x, 0.03, z]} rotation={rot} />
+      ))}
+
+      {/* 小さな桟橋 */}
+      <group position={[0, 0, 12.2]}>
+        {Array.from({ length: 5 }, (_, index) => (
+          <mesh key={index} position={[0, 0.06, index * 0.7]} castShadow>
+            <boxGeometry args={[1.8, 0.09, 0.6]} />
+            <meshStandardMaterial color="#a8886a" roughness={0.9} />
+          </mesh>
+        ))}
+        {[-0.8, 0.8].map((x) => (
+          <mesh key={x} position={[x, 0.35, 2.6]}>
+            <cylinderGeometry args={[0.07, 0.08, 0.7, 6]} />
+            <meshStandardMaterial color="#7a5a3f" roughness={0.9} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
