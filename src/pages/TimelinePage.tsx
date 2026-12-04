@@ -3,7 +3,16 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api/client";
 import type { Category, Child, ExhibitSummary } from "@shared/types/api";
-import { buttonClass, Card, PageHeader, Spinner } from "@/components/common/ui";
+import {
+  buttonClass,
+  Card,
+  Chip,
+  EmptyState,
+  PageHeader,
+  RecordThumb,
+  SectionLabel,
+  Spinner,
+} from "@/components/common/ui";
 import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 
 interface ListResponse {
@@ -61,7 +70,7 @@ export function TimelinePage() {
     categories.data?.items.find((item) => item.key === key)?.name ?? key;
 
   return (
-    <main className="mx-auto max-w-4xl px-5 py-8 sm:py-12">
+    <main className="mx-auto max-w-5xl px-5 pb-20 pt-8 sm:px-8 sm:pt-12">
       <PageHeader
         eyebrow="Timeline"
         title="成長年表"
@@ -74,69 +83,50 @@ export function TimelinePage() {
       />
 
       {stats.data ? (
-        <Card className="mt-8 p-5">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <p className="font-display text-2xl">
-              {stats.data.total}
-              <span className="ml-1 text-sm text-ink-soft">点</span>
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-6">
+          <div>
+            <SectionLabel>Total</SectionLabel>
+            <p className="tnum mt-1 flex items-baseline gap-1.5">
+              <span className="font-display text-[clamp(2.2rem,1.8rem+1.4vw,3rem)] leading-none">
+                {stats.data.total}
+              </span>
+              <span className="text-xs text-ink-faint">点の記録</span>
             </p>
-            {(stats.data.byCategory ?? []).map((entry) => (
-              <p key={entry.categoryKey} className="text-xs text-ink-soft">
-                {categoryName(entry.categoryKey)}
-                <span className="ml-1 font-medium text-ink">{entry.count}</span>
-              </p>
-            ))}
           </div>
-        </Card>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            {(stats.data.byCategory ?? []).map((entry) => (
+              <li key={entry.categoryKey} className="flex items-baseline gap-1.5 text-xs">
+                <span className="text-ink-faint">{categoryName(entry.categoryKey)}</span>
+                <span className="tnum text-ink">{entry.count}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {(children.data?.items.length ?? 0) > 1 ? (
-        <div className="mt-6 flex flex-wrap gap-2 border-b border-line pb-3">
-          <button
-            type="button"
-            onClick={() => setChildId(null)}
-            className={`rounded-full px-4 py-1.5 text-sm transition ${
-              childId === null ? "bg-moss text-paper" : "border border-line text-ink-soft"
-            }`}
-          >
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <span className="label-mono mr-1 text-ink-faint">こども</span>
+          <Chip active={childId === null} onClick={() => setChildId(null)}>
             みんな
-          </button>
+          </Chip>
           {(children.data?.items ?? []).map((child) => (
-            <button
-              key={child.id}
-              type="button"
-              onClick={() => setChildId(child.id)}
-              className={`rounded-full px-4 py-1.5 text-sm transition ${
-                childId === child.id ? "bg-moss text-paper" : "border border-line text-ink-soft"
-              }`}
-            >
+            <Chip key={child.id} active={childId === child.id} onClick={() => setChildId(child.id)}>
               {child.displayName}
-            </button>
+            </Chip>
           ))}
         </div>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setCategory(null)}
-          className={`rounded-full px-4 py-1.5 text-sm transition ${
-            category === null ? "bg-ink text-paper" : "border border-line text-ink-soft"
-          }`}
-        >
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="label-mono mr-1 text-ink-faint">種類</span>
+        <Chip active={category === null} onClick={() => setCategory(null)}>
           すべて
-        </button>
+        </Chip>
         {(categories.data?.items ?? []).map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setCategory(item.key)}
-            className={`rounded-full px-4 py-1.5 text-sm transition ${
-              category === item.key ? "bg-ink text-paper" : "border border-line text-ink-soft"
-            }`}
-          >
+          <Chip key={item.key} active={category === item.key} onClick={() => setCategory(item.key)}>
             {item.name}
-          </button>
+          </Chip>
         ))}
       </div>
 
@@ -146,52 +136,47 @@ export function TimelinePage() {
         ) : list.isError ? (
           <Card className="p-6 text-sm text-ink-soft">{list.error.message}</Card>
         ) : years.length === 0 ? (
-          <Card className="p-8 text-center">
-            <p className="font-display text-lg">まだ記録がありません</p>
-            <Link to="/exhibits/new" className={`${buttonClass("primary")} mt-5`}>
-              最初の記録を追加する
-            </Link>
-          </Card>
+          <EmptyState
+            title="まだ記録がありません"
+            description="記録が増えると、ここに年月の並びが生まれます。"
+            action={
+              <Link to="/exhibits/new" className={buttonClass("primary")}>
+                最初の記録を追加する
+              </Link>
+            }
+          />
         ) : (
           <div className="space-y-10">
             {years.map(([year, items]) => (
               <section key={year}>
                 <div className="flex items-baseline justify-between border-b border-line pb-3">
-                  <h2 className="font-display text-3xl tracking-tight">{year}</h2>
-                  <p className="text-xs text-ink-faint">{items.length} 点</p>
+                  <h2 className="tnum font-display text-3xl tracking-tight">{year}</h2>
+                  <p className="tnum text-xs text-ink-faint">{items.length} 点</p>
                 </div>
 
-                <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                   {items.map((item) => (
                     <li key={item.id}>
                       <button
                         type="button"
                         onClick={() => setSelected(item.id)}
-                        className="w-full text-left"
+                        className="lift lamp-rule group block w-full overflow-hidden rounded-xl border border-line bg-paper-raised text-left"
                       >
-                        <Card className="h-full overflow-hidden transition hover:border-ink-faint">
-                          <div className="aspect-[4/3] bg-clay-soft">
-                            {item.thumbUrl ? (
-                              <img
-                                src={item.thumbUrl}
-                                alt=""
-                                loading="lazy"
-                                className="size-full object-cover"
-                              />
-                            ) : (
-                              <div className="grid size-full place-items-center text-xs text-ink-faint">
-                                {item.categoryName}
-                              </div>
-                            )}
-                          </div>
-                          <div className="px-3 py-2.5">
-                            <p className="truncate text-sm font-medium">{item.title}</p>
-                            <p className="mt-0.5 text-xs text-ink-faint">
-                              {item.eventDate.slice(5).replace("-", "/")}
-                              {item.ageLabel ? ` ・ ${item.ageLabel}` : ""}
-                            </p>
-                          </div>
-                        </Card>
+                        <div className="aspect-[4/3] overflow-hidden">
+                          <RecordThumb
+                            thumbUrl={item.thumbUrl}
+                            categoryKey={item.categoryKey}
+                            categoryName={item.categoryName}
+                            className="transition duration-500 group-hover:scale-[1.04]"
+                          />
+                        </div>
+                        <div className="px-3.5 py-3">
+                          <p className="truncate text-[13px] font-medium text-ink">{item.title}</p>
+                          <p className="tnum mt-1 text-[11px] text-ink-faint">
+                            {item.eventDate.slice(5).replace("-", "/")}
+                            {item.ageLabel ? ` ・ ${item.ageLabel}` : ""}
+                          </p>
+                        </div>
                       </button>
                     </li>
                   ))}

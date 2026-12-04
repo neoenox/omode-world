@@ -15,8 +15,8 @@ export interface AreaLayout {
 }
 
 export const AREA_LAYOUT: Record<string, AreaLayout> = {
-  home: { spawn: [0, 11], orbit: [13, 8, 15], ground: 64 },
-  garden: { spawn: [0, 11], orbit: [13, 8, 15], ground: 64 },
+  home: { spawn: [0, 11], orbit: [8.8, 5.6, 10.4], ground: 64 },
+  garden: { spawn: [0, 11], orbit: [8.8, 5.6, 10.4], ground: 64 },
   art_town: { spawn: [0, 9.5], orbit: [11, 7.5, 14], ground: 46 },
   memory_forest: { spawn: [0, 9], orbit: [11, 7.5, 13], ground: 44 },
   discovery_isle: { spawn: [0, 8.5], orbit: [10, 7, 12], ground: 70 },

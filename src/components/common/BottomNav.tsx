@@ -26,7 +26,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="メインナビゲーション"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/92 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-glass pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
       <ul className="mx-auto flex max-w-lg items-stretch">
         {ITEMS.map((item) => (
@@ -35,13 +35,13 @@ export function BottomNav() {
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-1 px-1 py-2 text-[10px] transition ${
-                  isActive ? "text-ink" : "text-ink-faint"
+                `flex flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-[10px] transition ${
+                  isActive ? "text-lamp" : "text-ink-faint"
                 }`
               }
             >
               {item.primary ? (
-                <span className="-mt-4 grid size-11 place-items-center rounded-full bg-ink text-paper shadow-lg">
+                <span className="-mt-4 grid size-11 place-items-center rounded-full bg-lamp text-[#1a1206] shadow-[0_10px_30px_-10px_rgba(226,168,105,0.7)]">
                   <Icon path={item.icon} className="size-5" />
                 </span>
               ) : (

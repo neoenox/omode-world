@@ -46,7 +46,7 @@ export function WorldPage() {
   const isInterior = areaKey === "home_interior";
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#bcd6e6]">
+    <div className="relative h-dvh w-full overflow-hidden bg-[#0d1017]">
       <div className="absolute inset-0">
         {worldQuery.isPending ? (
           <div className="grid h-full place-items-center">
@@ -83,7 +83,7 @@ export function WorldPage() {
 
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:p-6">
         <div className="pointer-events-auto flex items-center gap-2">
-          <span className="rounded-full bg-black/30 px-4 py-2 text-xs tracking-[0.15em] text-white/90 uppercase backdrop-blur">
+          <span className="rounded-full bg-black/35 px-4 py-2 label-mono text-white/80 ring-1 ring-white/10 backdrop-blur">
             {mode === "walk" ? "探索モード" : "鑑賞モード"}
           </span>
 
@@ -95,7 +95,7 @@ export function WorldPage() {
                   type="button"
                   onClick={() => setModeOverride(value)}
                   className={`rounded-full px-3 py-1.5 text-xs transition ${
-                    mode === value ? "bg-paper text-ink" : "text-white/75 hover:text-white"
+                    mode === value ? "bg-lamp font-medium text-[#1a1206]" : "text-white/75 hover:text-white"
                   }`}
                 >
                   {value === "walk" ? "歩く" : "見渡す"}
@@ -141,10 +141,10 @@ export function WorldPage() {
                   onClick={() => setAreaKey(area.key)}
                   className={`shrink-0 rounded-full px-4 py-1.5 text-xs backdrop-blur transition ${
                     active
-                      ? "bg-paper text-ink"
+                      ? "bg-lamp font-medium text-[#1a1206]"
                       : area.unlocked
-                        ? "bg-black/30 text-white/85 hover:bg-black/45"
-                        : "bg-black/20 text-white/40"
+                        ? "bg-black/35 text-white/85 ring-1 ring-white/10 hover:bg-black/50"
+                        : "bg-black/25 text-white/40 ring-1 ring-white/5"
                   }`}
                 >
                   {area.name}

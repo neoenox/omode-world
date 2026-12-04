@@ -156,7 +156,7 @@ export function SettingsPage() {
       : 0;
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-8 sm:py-12">
+    <main className="mx-auto max-w-5xl px-5 pb-20 pt-8 sm:px-8 sm:pt-12">
       <PageHeader
         eyebrow="Settings"
         title="設定"
@@ -167,9 +167,11 @@ export function SettingsPage() {
         }
       />
 
-      <Card className="mt-8 p-6">
-        <h2 className="text-lg">世界の名前</h2>
-        <label htmlFor="museum-name" className="mt-4 block text-sm font-medium">
+      <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+      <div className="space-y-4">
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">世界の名前</h2>
+        <label htmlFor="museum-name" className="label-mono mt-4 block text-ink-faint">
           名前
         </label>
         <input
@@ -177,7 +179,7 @@ export function SettingsPage() {
           value={worldName}
           onChange={(event) => setName(event.target.value)}
           maxLength={40}
-          className="field mt-2 w-full rounded-lg border border-line bg-paper px-4 py-2.5 text-base outline-none focus:border-clay sm:text-sm"
+          className="mt-2 w-full rounded-xl border border-line-strong bg-white/[0.06] px-4 py-2.5 text-base outline-none transition focus:border-lamp/60 focus:bg-white/[0.08] sm:text-sm"
         />
         <button
           type="button"
@@ -194,15 +196,15 @@ export function SettingsPage() {
         ) : null}
       </Card>
 
-      <Card className="mt-4 p-6">
-        <h2 className="text-lg">写真の保存</h2>
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">写真の保存</h2>
 
         <label className="mt-4 flex items-start gap-3">
           <input
             type="checkbox"
             checked={museum?.storeOriginals ?? false}
             onChange={(event) => save.mutate({ storeOriginals: event.target.checked })}
-            className="mt-1 size-4 accent-[var(--color-clay)]"
+            className="mt-1 size-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-line-strong bg-white/[0.06] transition checked:border-lamp checked:bg-lamp checked:shadow-[0_0_10px_rgba(226,168,105,0.4)]"
           />
           <span className="text-sm leading-relaxed">
             <span className="font-medium">元の写真もクラウドに保存する</span>
@@ -222,8 +224,11 @@ export function SettingsPage() {
             </p>
           </div>
 
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-clay-soft">
-            <div className="h-full rounded-full bg-clay" style={{ width: `${usedRatio}%` }} />
+          <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/[0.07]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-lamp/60 to-lamp shadow-[0_0_12px_rgba(226,168,105,0.6)]"
+              style={{ width: `${usedRatio}%` }}
+            />
           </div>
           <p className="mt-2 text-xs text-ink-faint">
             {storage.data
@@ -237,8 +242,8 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <Card className="mt-4 p-6">
-        <h2 className="text-lg">子供</h2>
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">子供</h2>
         <p className="mt-2 text-sm text-ink-soft">
           登録した子供は年齢の計算と年表に使います。記録は削除しても残ります。
         </p>
@@ -261,7 +266,7 @@ export function SettingsPage() {
                         value={editName}
                         onChange={(event) => setEditName(event.target.value)}
                         maxLength={40}
-                        className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base outline-none focus:border-clay sm:text-sm"
+                        className="mt-1 w-full rounded-lg border border-line bg-white/[0.04] px-3 py-2 text-base outline-none focus:border-lamp/60 sm:text-sm"
                       />
                     </div>
                     <div>
@@ -273,7 +278,7 @@ export function SettingsPage() {
                         type="date"
                         value={editBirth}
                         onChange={(event) => setEditBirth(event.target.value)}
-                        className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base outline-none focus:border-clay sm:text-sm"
+                        className="mt-1 w-full rounded-lg border border-line bg-white/[0.04] px-3 py-2 text-base outline-none focus:border-lamp/60 sm:text-sm"
                       />
                     </div>
                   </div>
@@ -311,7 +316,7 @@ export function SettingsPage() {
                       type="button"
                       onClick={() => deleteChild.mutate(child.id)}
                       disabled={deleteChild.isPending}
-                      className={`${buttonClass("primary")} bg-clay hover:bg-clay/80`}
+                      className={buttonClass("danger")}
                     >
                       {deleteChild.isPending ? "削除中…" : "本当に削除"}
                     </button>
@@ -347,8 +352,10 @@ export function SettingsPage() {
         </Link>
       </Card>
 
-      <Card className="mt-4 p-6">
-        <h2 className="text-lg">バックアップ</h2>
+      </div>
+      <div className="space-y-4">
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">バックアップ</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           記録と写真をZIPにまとめて保存できます。復元は「今の博物館に追加」します。
           既存の記録が消えることはありません。
@@ -384,7 +391,7 @@ export function SettingsPage() {
       </Card>
 
       <Card className="mt-4 border-clay/30 p-6">
-        <h2 className="text-lg">アカウント削除</h2>
+        <h2 className="text-[17px] tracking-tight">アカウント削除</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           削除すると即座にログアウトし、30日後に記録と写真がすべて消えます。
           30日以内ならログインし直すことで元に戻せます。
@@ -398,22 +405,22 @@ export function SettingsPage() {
               id="confirm-delete"
               value={confirmText}
               onChange={(event) => setConfirmText(event.target.value)}
-              className="mt-1 w-40 rounded-lg border border-line bg-paper px-3 py-2 text-base outline-none focus:border-clay sm:text-sm"
+              className="mt-1 w-40 rounded-lg border border-line bg-white/[0.04] px-3 py-2 text-base outline-none focus:border-lamp/60 sm:text-sm"
             />
           </div>
           <button
             type="button"
             onClick={handleDeleteAccount}
             disabled={confirmText !== "削除"}
-            className={`${buttonClass("primary")} bg-clay hover:bg-clay/80`}
+            className={buttonClass("danger")}
           >
             アカウントを削除
           </button>
         </div>
       </Card>
 
-      <Card className="mt-4 p-6">
-        <h2 className="text-lg">端末とデータ</h2>
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">端末とデータ</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" onClick={clearDeviceData} className={buttonClass("secondary")}>
             この端末のデータを消去
@@ -426,6 +433,8 @@ export function SettingsPage() {
           ログアウトしても記録は残ります。家族の記録は無料で取り出せる方針です。
         </p>
       </Card>
+      </div>
+      </div>
     </main>
   );
 }

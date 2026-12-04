@@ -121,7 +121,7 @@ export function WorldCanvas({
           dampingFactor={0.08}
           rotateSpeed={0.5}
           zoomSpeed={0.7}
-          minDistance={9}
+          minDistance={5.5}
           maxDistance={34}
           maxPolarAngle={Math.PI * 0.48}
           minPolarAngle={Math.PI * 0.16}

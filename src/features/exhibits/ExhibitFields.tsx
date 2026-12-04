@@ -20,7 +20,7 @@ interface ExhibitFieldsProps {
 }
 
 const inputClass =
-  "mt-2 w-full rounded-lg border border-line bg-paper px-4 py-2.5 text-base outline-none focus:border-clay sm:text-sm";
+  "mt-2 w-full rounded-xl border border-line-strong bg-white/[0.06] px-4 py-2.5 text-base text-ink outline-none transition placeholder:text-ink-faint/70 focus:border-lamp/60 focus:bg-white/[0.08] sm:text-sm";
 
 export function ExhibitFields({
   draft,
@@ -40,7 +40,7 @@ export function ExhibitFields({
       {showCore ? (
         <>
           <div>
-            <label htmlFor="title" className="text-sm font-medium">
+            <label htmlFor="title" className="label-mono text-ink-faint">
               タイトル
             </label>
             <input
@@ -55,17 +55,17 @@ export function ExhibitFields({
           </div>
 
           <div>
-            <span className="text-sm font-medium">カテゴリ</span>
+            <span className="label-mono text-ink-faint">カテゴリ</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {categories.map((category) => (
                 <button
                   key={category.key}
                   type="button"
                   onClick={() => set("categoryKey", category.key)}
-                  className={`rounded-full px-4 py-2 text-sm transition ${
+                  className={`rounded-full border px-4 py-2 text-[13px] transition ${
                     draft.categoryKey === category.key
-                      ? "bg-ink text-paper"
-                      : "border border-line bg-paper text-ink-soft hover:border-ink-faint"
+                      ? "border-lamp/45 bg-lamp/[0.12] text-lamp"
+                      : "border-line text-ink-soft hover:border-line-strong hover:text-ink"
                   }`}
                 >
                   {category.name}
@@ -75,7 +75,7 @@ export function ExhibitFields({
           </div>
 
           <div>
-            <label htmlFor="event-date" className="text-sm font-medium">
+            <label htmlFor="event-date" className="label-mono text-ink-faint">
               作った日・見つけた日
             </label>
             <input
@@ -90,7 +90,7 @@ export function ExhibitFields({
 
           {children.length > 1 ? (
             <div>
-              <label htmlFor="child" className="text-sm font-medium">
+              <label htmlFor="child" className="label-mono text-ink-faint">
                 子供
               </label>
               <select
@@ -114,7 +114,7 @@ export function ExhibitFields({
       {showDetails ? (
         <>
           <div>
-            <label htmlFor="description" className="text-sm font-medium">
+            <label htmlFor="description" className="label-mono text-ink-faint">
               説明
             </label>
             <textarea
@@ -128,7 +128,7 @@ export function ExhibitFields({
           </div>
 
           <div>
-            <label htmlFor="child-comment" className="text-sm font-medium">
+            <label htmlFor="child-comment" className="label-mono text-ink-faint">
               子供のコメント
             </label>
             <textarea
@@ -143,7 +143,7 @@ export function ExhibitFields({
           </div>
 
           <div>
-            <label htmlFor="parent-comment" className="text-sm font-medium">
+            <label htmlFor="parent-comment" className="label-mono text-ink-faint">
               親のコメント
             </label>
             <textarea

@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f7f3ec;
-  --color-paper-raised: #fffdf9;
-  --color-ink: #211d18;
-  --color-ink-soft: #5c5348;
-  --color-ink-faint: #8c8175;
-  --color-line: #e2d9cb;
-  --color-clay: #b5714f;
-  --color-clay-soft: #f0e2d8;
-  --color-moss: #5d6b52;
+  /* 夜のギャラリー: 墨色の壁、灯りの琥珀、象牙の文字 */
+  --color-paper: #0b0d13;
+  --color-paper-raised: #141822;
+  --color-ink: #f4efe4;
+  --color-ink-soft: #b6afa2;
+  --color-ink-faint: #857f74;
+  --color-line: rgba(244, 239, 228, 0.1);
+  --color-line-strong: rgba(244, 239, 228, 0.2);
+  --color-clay: #e2a869;
+  --color-clay-soft: #241d14;
+  --color-moss: #93a888;
+  --color-sage: #93a888;
+  --color-lamp: #e2a869;
+  --color-lamp-soft: #241d14;
+  --color-ember: #d97a63;
+  --color-glass: rgba(16, 19, 27, 0.72);
 
   --font-display: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
   --font-sans: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Consolas", monospace;
 
-  --radius-card: 1rem;
+  --radius-card: 0.875rem;
+
+  --shadow-lift: 0 18px 40px -24px rgba(0, 0, 0, 0.9), 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 0 1px rgba(226, 168, 105, 0.28), 0 22px 60px -30px rgba(226, 168, 105, 0.55);
 }
 
 @layer base {
   html {
     background-color: var(--color-paper);
     color: var(--color-ink);
+    color-scheme: dark;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -29,9 +41,14 @@
     overscroll-behavior-y: none;
     min-height: 100dvh;
     font-family: var(--font-sans);
-    line-height: 1.6;
+    font-size: 0.9375rem;
+    line-height: 1.75;
     text-rendering: optimizeLegibility;
     font-feature-settings: "palt" 1;
+    background-image:
+      radial-gradient(120rem 40rem at 50% -18rem, rgba(226, 168, 105, 0.1), transparent 62%),
+      radial-gradient(70rem 40rem at 100% 0%, rgba(110, 130, 170, 0.08), transparent 60%);
+    background-repeat: no-repeat;
   }
 
   h1,
@@ -39,13 +56,142 @@
   h3 {
     font-family: var(--font-display);
     font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 1.5rem + 1.9vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.028em;
+  }
+
+  h2 {
+    font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.85rem);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: rgba(226, 168, 105, 0.3);
+    color: #fff;
   }
 
   :focus-visible {
     outline: 2px solid var(--color-clay);
-    outline-offset: 2px;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  img {
+    background-color: #1b202b;
+  }
+
+  input,
+  textarea,
+  select {
+    color-scheme: dark;
+  }
+}
+
+@layer utilities {
+  /* 展示ケースのガラス: 上端に灯りが当たる */
+  .vitrine {
+    position: relative;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 42%),
+      var(--color-paper-raised);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .vitrine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bezel {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 30px 70px -40px rgba(0, 0, 0, 1),
+      0 0 0 1px rgba(244, 239, 228, 0.08);
+  }
+
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+
+  .lift {
+    transition:
+      transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      border-color 220ms ease;
+  }
+
+  @media (hover: hover) {
+    .lift:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-glow);
+    }
+  }
+
+  @media (hover: hover) {
+    .lift:hover .category-label {
+      opacity: 0.8;
+    }
+  }
+
+  .category-label {
+    letter-spacing: 0.02em;
+  }
+
+  .lamp-rule {
+    position: relative;
+  }
+
+  .lamp-rule::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(90deg, var(--color-lamp), rgba(226, 168, 105, 0));
+    opacity: 0.55;
+    transform: scaleX(0.12);
+    transform-origin: left;
+    transition: transform 420ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 260ms ease;
+  }
+
+  @media (hover: hover) {
+    .lift:hover .lamp-rule::before,
+    .group:hover .lamp-rule::before {
+      transform: scaleX(1);
+      opacity: 1;
+    }
   }
 }
 
@@ -58,6 +204,7 @@
     transition-duration: 0.01ms !important;
   }
 }
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -70,10 +217,29 @@
 }
 
 .animate-rise {
-  animation: rise 420ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: rise 460ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
 /* 3D キャンバス上のスクロール・ダブルタップ拡大を抑止する */
 canvas {
   touch-action: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0d13;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #262c3a;
+  border-radius: 999px;
+  border: 2px solid #0b0d13;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #394154;
 }

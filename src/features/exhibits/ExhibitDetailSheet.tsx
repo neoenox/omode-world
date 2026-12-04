@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api/client";
 import type { ExhibitDetail } from "@shared/types/api";
-import { buttonClass, Spinner } from "@/components/common/ui";
+import { buttonClass, CategoryMotif, Spinner } from "@/components/common/ui";
 
 interface ExhibitDetailSheetProps {
   id: string;
@@ -50,9 +50,9 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
         type="button"
         aria-label="閉じる"
         onClick={onClose}
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/65 backdrop-blur-md"
       />
-      <div className="relative z-10 max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-line bg-paper-raised p-6 shadow-2xl sm:rounded-3xl sm:p-8">
+      <div className="animate-rise relative z-10 max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-line-strong bg-[#12151d] p-6 shadow-[0_-20px_80px_-20px_rgba(0,0,0,0.9)] sm:rounded-2xl sm:p-8">
         {query.isPending ? (
           <Spinner label="記録を読み込んでいます" />
         ) : query.isError ? (
@@ -60,19 +60,24 @@ export function ExhibitDetailSheet({ id, onClose, onDeleted, allowDelete = false
         ) : (
           <article>
             {query.data.thumbUrl ? (
-              <img
-                src={query.data.thumbUrl}
-                alt=""
-                className="mb-5 w-full rounded-xl border border-line object-cover"
-              />
-            ) : null}
+              <div className="mb-6 overflow-hidden rounded-xl border border-line">
+                <img src={query.data.thumbUrl} alt="" className="w-full object-cover" />
+              </div>
+            ) : (
+              <div className="mb-6 overflow-hidden rounded-xl border border-line">
+                <div className="aspect-[4/3]">
+                  <CategoryMotif
+                    categoryKey={query.data.categoryKey}
+                    className="size-full bg-white/[0.03] p-6 text-ink-faint"
+                  />
+                </div>
+              </div>
+            )}
 
-            <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">
-              {query.data.categoryName}
-            </p>
+            <p className="label-mono text-lamp/85">{query.data.categoryName}</p>
             <h2 className="mt-2 text-2xl leading-snug">{query.data.title}</h2>
-            <p className="mt-2 text-sm text-ink-faint">
-              {query.data.eventDate}
+            <p className="tnum mt-2 text-[13px] text-ink-faint">
+              {query.data.eventDate.replaceAll("-", ".")}
               {query.data.ageLabel ? ` ・ ${query.data.ageLabel}` : ""}
             </p>
 

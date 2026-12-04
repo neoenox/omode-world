@@ -48,11 +48,11 @@ export function RoomsPage() {
 
           return (
             <li key={room.id}>
-              <Card className={`p-5 sm:p-6 ${room.unlocked ? "" : "bg-paper/60"}`}>
+              <Card className={`p-5 sm:p-6 ${room.unlocked ? "" : "opacity-70"}`}>
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-xs text-ink-faint">{room.floorId.toUpperCase()}</p>
-                    <h2 className={`mt-1 text-lg ${room.unlocked ? "" : "text-ink-soft"}`}>
+                    <h2 className={`mt-1 text-[17px] tracking-tight ${room.unlocked ? "" : "text-ink-soft"}`}>
                       {room.name}
                     </h2>
                   </div>

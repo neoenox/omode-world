@@ -27,11 +27,11 @@ export function WorldPreview({ world, tier = "B" }: { world: WorldSummary; tier?
     <Canvas
       frameloop="demand"
       dpr={[1, 1.3]}
-      camera={{ position: [12.5, 7.5, 15.5], fov: 42, near: 0.1, far: 120 }}
+      camera={{ position: [10.5, 6.2, 13], fov: 45, near: 0.1, far: 400 }}
       gl={{ antialias: true }}
       onCreated={({ scene, camera, invalidate }) => {
         scene.background = null;
-        camera.lookAt(0, 2.2, -2.5);
+        camera.lookAt(0, 2.6, -1.6);
         invalidate();
       }}
     >

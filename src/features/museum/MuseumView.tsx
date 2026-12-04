@@ -126,7 +126,7 @@ export function MuseumView() {
                   type="button"
                   onClick={() => setModeOverride(value)}
                   className={`rounded-full px-3 py-1.5 text-xs transition ${
-                    mode === value ? "bg-paper text-ink" : "text-paper/70 hover:text-paper"
+                    mode === value ? "bg-lamp font-medium text-[#1a1206]" : "text-paper/70 hover:text-paper"
                   }`}
                 >
                   {value === "walk" ? "歩く" : "見渡す"}

@@ -133,7 +133,7 @@ export function ExhibitNewPage() {
       <form onSubmit={handleSubmit} className="mt-8 space-y-6">
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">写真</h2>
+            <h2 className="label-mono text-ink-faint">写真</h2>
             <span className="text-xs text-ink-faint">
               {files.length}/{MAX_PHOTOS}
             </span>
@@ -158,19 +158,20 @@ export function ExhibitNewPage() {
               <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
-                className="grid aspect-square place-items-center rounded-xl border border-dashed border-line bg-paper text-ink-faint transition hover:border-clay hover:text-clay"
+                className="group grid aspect-square place-items-center gap-1 rounded-xl border border-dashed border-line-strong bg-white/[0.03] text-ink-faint transition hover:border-lamp/50 hover:bg-lamp/[0.06] hover:text-lamp"
               >
-                <span className="text-2xl leading-none">＋</span>
+                <span className="text-xl leading-none">＋</span>
+                <span className="text-[10px]">写真を選ぶ</span>
               </button>
             ) : null}
           </div>
 
-          <label className="mt-4 flex items-start gap-3 rounded-lg border border-line bg-paper px-4 py-3">
+          <label className="mt-4 flex items-start gap-3 rounded-xl border border-line-strong bg-white/[0.06] px-4 py-3">
             <input
               type="checkbox"
               checked={keepOriginal ?? museum.data?.storeOriginals ?? false}
               onChange={(event) => setKeepOriginal(event.target.checked)}
-              className="mt-0.5 size-4 accent-[var(--color-clay)]"
+              className="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-line-strong bg-white/[0.06] transition checked:border-lamp checked:bg-lamp checked:shadow-[0_0_10px_rgba(226,168,105,0.4)]"
             />
             <span className="text-xs leading-relaxed text-ink-soft">
               <span className="font-medium text-ink">元の写真も保存する</span>
@@ -223,7 +224,7 @@ export function ExhibitNewPage() {
 
         {error ? <ErrorNote message={error} /> : null}
 
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:pb-0">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-glass px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:pb-0 sm:backdrop-blur-none">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <button type="submit" disabled={!canSubmit} className={`${buttonClass("primary")} flex-1`}>
               {submitting ? (status ?? "保存中…") : "保存する"}

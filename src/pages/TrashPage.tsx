@@ -3,7 +3,14 @@ import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api/client";
 import type { ExhibitSummary } from "@shared/types/api";
-import { buttonClass, Card, PageHeader, Spinner } from "@/components/common/ui";
+import {
+  buttonClass,
+  Card,
+  EmptyState,
+  PageHeader,
+  RecordThumb,
+  Spinner,
+} from "@/components/common/ui";
 
 type DeletedExhibit = ExhibitSummary & { deletedAt: string; daysLeft: number };
 
@@ -29,7 +36,7 @@ export function TrashPage() {
   });
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-8 sm:py-12">
+    <main className="mx-auto max-w-4xl px-5 pb-20 pt-8 sm:px-8 sm:pt-12">
       <PageHeader
         eyebrow="Recently deleted"
         title="ごみ箱"
@@ -41,57 +48,58 @@ export function TrashPage() {
         }
       />
 
-      <div className="mt-8">
+      <div className="mt-10">
         {trash.isPending ? (
           <Spinner />
         ) : trash.isError ? (
           <Card className="p-6 text-sm text-ink-soft">{trash.error.message}</Card>
         ) : trash.data.items.length === 0 ? (
-          <Card className="p-8 text-center">
-            <p className="font-display text-lg">ごみ箱は空です</p>
-            <p className="mt-2 text-sm text-ink-soft">削除した記録はここに30日間残ります。</p>
-          </Card>
+          <EmptyState
+            title="ごみ箱は空です"
+            description="削除した記録はここに30日間残ります。"
+            action={
+              <Link to="/exhibits" className={buttonClass("secondary")}>
+                記録一覧へ
+              </Link>
+            }
+          />
         ) : (
-          <ul className="space-y-3">
+          <ul className="divide-y divide-line border-y border-line">
             {trash.data.items.map((item) => (
-              <li key={item.id}>
-                <Card className="flex items-center gap-4 p-4">
-                  <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-clay-soft">
-                    {item.thumbUrl ? (
-                      <img src={item.thumbUrl} alt="" className="size-full object-cover" />
-                    ) : (
-                      <div className="grid size-full place-items-center text-[10px] text-ink-faint">
-                        {item.categoryName}
-                      </div>
-                    )}
-                  </div>
+              <li key={item.id} className="flex items-center gap-4 py-4 sm:gap-5">
+                <div className="size-16 shrink-0 overflow-hidden rounded-lg border border-line sm:size-20">
+                  <RecordThumb thumbUrl={item.thumbUrl} categoryKey={item.categoryKey} />
+                </div>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{item.title}</p>
-                    <p className="mt-1 text-xs text-ink-faint">
-                      {item.eventDate} ・ あと{item.daysLeft}日
-                    </p>
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{item.title}</p>
+                  <p className="tnum mt-1 text-[11px] text-ink-faint">
+                    {item.eventDate.replaceAll("-", ".")}
+                    <span className="mx-1.5 text-line-strong">|</span>
+                    <span className={item.daysLeft <= 7 ? "text-ember" : undefined}>
+                      あと{item.daysLeft}日
+                    </span>
+                  </p>
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRestoringId(item.id);
-                      restore.mutate(item.id);
-                    }}
-                    disabled={restore.isPending && restoringId === item.id}
-                    className={buttonClass("secondary")}
-                  >
-                    {restore.isPending && restoringId === item.id ? "戻しています…" : "元に戻す"}
-                  </button>
-                </Card>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRestoringId(item.id);
+                    restore.mutate(item.id);
+                  }}
+                  disabled={restore.isPending && restoringId === item.id}
+                  className={buttonClass("secondary", "sm")}
+                >
+                  {restore.isPending && restoringId === item.id ? "戻しています…" : "元に戻す"}
+                </button>
               </li>
             ))}
           </ul>
         )}
 
         {restore.isError ? (
-          <p className="mt-4 text-sm text-clay">{(restore.error as Error).message}</p>
+          <p className="mt-4 text-sm text-ember">{(restore.error as Error).message}</p>
         ) : null}
       </div>
     </main>

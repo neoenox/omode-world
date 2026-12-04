@@ -1,5 +1,6 @@
 import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { BottomNav, shouldHideNav } from "@/components/common/BottomNav";
+import { AppShell } from "@/components/layout/AppShell";
 import { RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/pages/LoginPage";
 import { HomePage } from "@/pages/HomePage";
@@ -26,10 +27,24 @@ import { buttonClass, Card } from "@/components/common/ui";
 function RootLayout() {
   const location = useLocation();
   const hideNav = shouldHideNav(location.pathname);
+  const immersive =
+    location.pathname === "/login" ||
+    location.pathname.startsWith("/museum") ||
+    location.pathname === "/world";
 
   return (
-    <div className={hideNav ? "min-h-dvh" : "min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"}>
-      <Outlet />
+    <div
+      className={
+        hideNav ? "min-h-dvh" : "min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0"
+      }
+    >
+      {immersive ? (
+        <Outlet />
+      ) : (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      )}
       <BottomNav />
     </div>
   );
@@ -68,7 +83,7 @@ export const router = createBrowserRouter([
           <RequireAuth>
             <Suspense
               fallback={
-                <div className="grid h-dvh place-items-center bg-[#bcd6e6]">
+                <div className="grid h-dvh place-items-center bg-paper">
                   <Spinner label="世界を開いています" />
                 </div>
               }
