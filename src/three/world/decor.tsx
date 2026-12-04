@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
 import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
@@ -346,37 +346,104 @@ function GrassClumps({ snow = false }: { snow?: boolean }) {
   );
 }
 
-/** 雪の盛り上がり。平らな白い地面に凹凸をつける。 */
-function SnowMounds() {
-  const mounds = useMemo(
+/** 雨粒の跳ね返り。カメラの周りの地面に小さな輪を広げる。 */
+function RainSplashes({ count = 44 }: { count?: number }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const { camera } = useThree();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const particles = useMemo(
+    () =>
+      Array.from({ length: count }, () => ({
+        x: 0,
+        z: 0,
+        life: Math.random(),
+        duration: 0.35 + Math.random() * 0.3,
+      })),
+    [count],
+  );
+
+  useFrame((_, delta) => {
+    const instance = mesh.current;
+    if (!instance) return;
+    const dt = Math.min(delta, 0.05);
+
+    particles.forEach((particle, index) => {
+      particle.life += dt / particle.duration;
+      if (particle.life >= 1) {
+        particle.life = 0;
+        particle.x = camera.position.x + (Math.random() - 0.5) * 20;
+        particle.z = camera.position.z + (Math.random() - 0.5) * 20;
+        particle.duration = 0.35 + Math.random() * 0.35;
+      }
+      const progress = particle.life;
+      const size = 0.035 + progress * 0.1;
+      dummy.position.set(particle.x, 0.032, particle.z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(size, size, 1);
+      dummy.updateMatrix();
+      instance.setMatrixAt(index, dummy.matrix);
+    });
+
+    instance.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, count]} frustumCulled={false}>
+      <ringGeometry args={[0.7, 1, 9]} />
+      <meshBasicMaterial color="#e7f2f8" transparent opacity={0.3} depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
+/** 雪の吹き溜まり。いくつかの塊を重ねて、もっこりした形にする。 */
+function Snowdrifts() {
+  const drifts = useMemo(
     () =>
       [
-        [-4.9, -1.2, 0.9],
-        [4.6, 0.4, 0.8],
-        [-7.4, 4.2, 1.1],
-        [6.8, 5.6, 1.0],
-        [-9.2, 9.4, 1.3],
-        [9.4, 10.6, 1.2],
-        [1.8, 12.9, 0.9],
-        [-2.4, 12.6, 0.8],
-        [11.4, 3.4, 1.4],
-        [-11.6, 2.2, 1.3],
+        [-4.9, 11.7, 1.25, 0.15],
+        [4.4, 11.9, 1.05, -0.2],
+        [-9.2, 12.0, 1.4, 0.1],
+        [9.6, 11.8, 1.3, -0.1],
+        [-7.2, 4.2, 0.95, 0.4],
+        [7.0, 5.4, 1.0, -0.35],
+        [-10.8, 2.4, 1.35, 0.2],
+        [11.2, 3.2, 1.2, -0.15],
+        [1.8, 12.4, 0.9, 0.05],
+        [-3.2, -2.7, 0.85, 0.3],
+        [3.0, -2.8, 0.8, -0.3],
       ] as const,
     [],
   );
 
+  const blobs = [
+    [0, 0.34, 0, 1.0, 0.5, 0.78],
+    [0.52, 0.22, 0.08, 0.62, 0.3, 0.52],
+    [-0.48, 0.25, -0.1, 0.66, 0.32, 0.55],
+    [0.1, 0.44, -0.18, 0.5, 0.26, 0.42],
+    [0.34, 0.3, -0.24, 0.42, 0.22, 0.36],
+  ] as const;
+
   return (
     <group>
-      {mounds.map(([x, z, scale], index) => (
-        <mesh
-          key={index}
-          position={[x, -0.05, z]}
-          scale={[scale * 0.72, scale * 0.3, scale * 0.66]}
-          receiveShadow
-        >
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color={index % 2 === 0 ? "#f2f7fa" : "#e9f0f5"} roughness={1} flatShading />
-        </mesh>
+      {drifts.map(([x, z, scale, rot], index) => (
+        <group key={index} position={[x, 0, z]} rotation-y={rot}>
+          {blobs.map(([bx, by, bz, sx, sy, sz], blobIndex) => (
+            <mesh
+              key={blobIndex}
+              position={[bx * scale, by * scale, bz * scale]}
+              scale={[sx * scale, sy * scale, sz * scale]}
+              castShadow
+              receiveShadow
+            >
+              <icosahedronGeometry args={[1, 1]} />
+              <meshStandardMaterial
+                color={blobIndex === 0 ? "#f7fbfd" : blobIndex % 2 === 0 ? "#e9f1f6" : "#eff5f9"}
+                roughness={1}
+                flatShading
+              />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   );
@@ -418,9 +485,20 @@ export function Footprints({ active }: { active: boolean }) {
 /** 雨の日の水たまり。水面のテクスチャをゆっくり流す。 */
 function Puddles() {
   const texture = useMemo(() => waterTexture(), []);
-  useFrame((_, delta) => {
+  const ripples = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }, delta) => {
     texture.offset.x = (texture.offset.x + delta * 0.02) % 1;
     texture.offset.y = (texture.offset.y + delta * 0.012) % 1;
+
+    ripples.current?.children.forEach((child, index) => {
+      const mesh = child as THREE.Mesh;
+      const base = (mesh.userData.base as number) ?? 1;
+      const phase = (clock.elapsedTime * 0.55 + index * 0.37) % 1;
+      mesh.scale.setScalar(base * (0.18 + phase * 0.82));
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      material.opacity = 0.28 * (1 - phase);
+    });
   });
 
   const puddles = useMemo(
@@ -458,6 +536,27 @@ function Puddles() {
           />
         </mesh>
       ))}
+
+      {/* 雨粒の波紋 */}
+      <group ref={ripples}>
+        {puddles.map(([x, z, width, depth], index) => (
+          <mesh
+            key={index}
+            rotation-x={-Math.PI / 2}
+            position={[x, 0.028, z]}
+            userData={{ base: Math.min(width, depth) * 0.9 }}
+          >
+            <ringGeometry args={[0.78, 1, 20]} />
+            <meshBasicMaterial
+              color="#ffffff"
+              transparent
+              opacity={0.3}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
@@ -560,8 +659,13 @@ export function Ground({
               <GrassField count={grassCount} />
             </>
           )}
-          {rain ? <Puddles /> : null}
-          {snow ? <SnowMounds /> : null}
+          {rain ? (
+            <>
+              <Puddles />
+              <RainSplashes />
+            </>
+          ) : null}
+          {snow ? <Snowdrifts /> : null}
         </>
       ) : null}
 
