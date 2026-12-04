@@ -8,6 +8,7 @@ import { buttonClass, Card, ErrorNote, PageHeader } from "@/components/common/ui
 import type { Child, MuseumSummary } from "@shared/types/api";
 import type { WorldSummary } from "@shared/types/world";
 import { ageParts, formatAge, toDateString } from "@shared/domain/age";
+import { useWorldPrefs } from "@/stores/worldPrefs";
 
 interface StorageResponse {
   bytes: number;
@@ -38,6 +39,12 @@ export function SettingsPage() {
   const [editName, setEditName] = useState("");
   const [editBirth, setEditBirth] = useState("");
   const [deletingChild, setDeletingChild] = useState<string | null>(null);
+  const sound = useWorldPrefs((state) => state.sound);
+  const setSound = useWorldPrefs((state) => state.setSound);
+  const footsteps = useWorldPrefs((state) => state.footsteps);
+  const setFootsteps = useWorldPrefs((state) => state.setFootsteps);
+  const ambient = useWorldPrefs((state) => state.ambient);
+  const setAmbient = useWorldPrefs((state) => state.setAmbient);
   const [backupBusy, setBackupBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const worldName = name ?? world.data?.name ?? "";
@@ -354,6 +361,31 @@ export function SettingsPage() {
 
       </div>
       <div className="space-y-4">
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">サウンド</h2>
+        <p className="mt-2 text-sm text-ink-soft">
+          世界の中の音です。足音と環境音は個別に切り替えられます。
+        </p>
+
+        <div className="mt-4 space-y-3">
+          {[
+            { label: "音を出す", value: sound, onChange: setSound },
+            { label: "足音", value: footsteps, onChange: setFootsteps },
+            { label: "環境音（風・鳥・虫・水）", value: ambient, onChange: setAmbient },
+          ].map((item) => (
+            <label key={item.label} className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={item.value}
+                onChange={(event) => item.onChange(event.target.checked)}
+                className="size-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-line-strong bg-white/[0.06] transition checked:border-lamp checked:bg-lamp checked:shadow-[0_0_10px_rgba(226,168,105,0.4)]"
+              />
+              <span className="text-sm text-ink-soft">{item.label}</span>
+            </label>
+          ))}
+        </div>
+      </Card>
+
       <Card className="p-6">
         <h2 className="text-[17px] tracking-tight">バックアップ</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">

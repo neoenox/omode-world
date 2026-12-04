@@ -71,3 +71,20 @@ export const TIME_PRESETS: Record<TimeOfDay, TimePreset> = {
     exposure: 1.45,
   },
 };
+export type Weather = "sunny" | "rain" | "snow";
+
+export interface WeatherPreset {
+  label: string;
+  fogNear: number;
+  fogFar: number;
+  fogTint: string | null;
+  gray: number;
+  lightScale: number;
+  exposureScale: number;
+}
+
+export const WEATHER_PRESETS: Record<Weather, WeatherPreset> = {
+  sunny: { label: "晴", fogNear: 38, fogFar: 100, fogTint: null, gray: 0, lightScale: 1, exposureScale: 1 },
+  rain: { label: "雨", fogNear: 18, fogFar: 58, fogTint: "#8f9daa", gray: 0.72, lightScale: 0.55, exposureScale: 0.95 },
+  snow: { label: "雪", fogNear: 22, fogFar: 70, fogTint: "#dde6ee", gray: 0.45, lightScale: 0.78, exposureScale: 1.02 },
+};

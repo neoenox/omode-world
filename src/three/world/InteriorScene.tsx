@@ -4,6 +4,7 @@ import type { WorldObject } from "@shared/types/world";
 import { LabelArtwork, ImageArtwork } from "../exhibits/ExhibitFrame";
 import { ContactShadow } from "./decor";
 import { woodTexture } from "./textures";
+import type { TimeOfDay } from "./timeOfDay";
 
 const ROOM = { width: 10, depth: 7, height: 3.2 };
 
@@ -11,6 +12,7 @@ interface InteriorSceneProps {
   objects: WorldObject[];
   focusedId?: string | null;
   onSelect?: (memoryId: string) => void;
+  time?: TimeOfDay;
 }
 
 function slotFor(index: number): { x: number; y: number; z: number; rotY: number } {
@@ -216,7 +218,57 @@ function CornerPlant({ position }: { position: [number, number, number] }) {
 }
 
 /** 家の中。外の壁に飾った絵を、室内の壁に並べて鑑賞する。 */
-export function InteriorScene({ objects, focusedId = null, onSelect }: InteriorSceneProps) {
+/** 外の明るさが分かる窓。夜は藍色に沈む。 */
+function WindowPanel({
+  position,
+  time,
+  rotationY = 0,
+}: {
+  position: [number, number, number];
+  time: TimeOfDay;
+  rotationY?: number;
+}) {
+  const night = time === "night";
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh>
+        <planeGeometry args={[2.1, 1.4]} />
+        <meshStandardMaterial
+          color={night ? "#0f1b30" : "#cfe6f5"}
+          emissive={night ? "#1b3054" : "#e4f2fa"}
+          emissiveIntensity={night ? 0.55 : 0.4}
+          roughness={0.6}
+        />
+      </mesh>
+      <mesh position={[0, 0, 0.01]}>
+        <planeGeometry args={[2.18, 0.06]} />
+        <meshStandardMaterial color="#e9dfcc" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0, 0.01]}>
+        <planeGeometry args={[0.06, 1.48]} />
+        <meshStandardMaterial color="#e9dfcc" roughness={0.9} />
+      </mesh>
+      {[
+        [0, 0.73, 2.28, 0.08],
+        [0, -0.73, 2.28, 0.08],
+        [-1.08, 0, 0.08, 1.56],
+        [1.08, 0, 0.08, 1.56],
+      ].map(([x, y, width, height], index) => (
+        <mesh key={index} position={[x, y, 0.02]}>
+          <planeGeometry args={[width, height]} />
+          <meshStandardMaterial color="#f2e9d8" roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function InteriorScene({
+  objects,
+  focusedId = null,
+  onSelect,
+  time = "evening",
+}: InteriorSceneProps) {
   const framed = objects.filter(
     (object) => object.areaKey === "home" && object.objectType === "framed_art",
   );
@@ -287,9 +339,32 @@ export function InteriorScene({ objects, focusedId = null, onSelect }: InteriorS
         />
       ))}
 
-      <pointLight position={[0, ROOM.height - 0.5, 0.6]} intensity={16} distance={14} decay={2} color="#ffe9cc" />
-      <pointLight position={[-3, ROOM.height - 0.6, -1]} intensity={8} distance={10} decay={2} color="#fff0d8" />
-      <hemisphereLight args={["#fdf3e4", "#6b5a48", 0.7]} />
+      <pointLight
+        position={[0, ROOM.height - 0.5, 0.6]}
+        intensity={time === "night" ? 6 : 16}
+        distance={14}
+        decay={2}
+        color="#ffe1b6"
+      />
+      <pointLight
+        position={[-3, ROOM.height - 0.6, -1]}
+        intensity={time === "night" ? 3.5 : 8}
+        distance={10}
+        decay={2}
+        color="#ffedcf"
+      />
+      <hemisphereLight
+        args={
+          time === "night"
+            ? ["#26344a", "#1a140e", 0.1]
+            : ["#fdf3e4", "#6b5a48", 0.7]
+        }
+      />
+      <WindowPanel
+        position={[4.15, 1.9, -ROOM.depth / 2 + 0.08]}
+        time={time}
+        rotationY={0}
+      />
     </>
   );
 }

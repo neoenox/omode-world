@@ -1,10 +1,11 @@
 import { useEffect, useMemo } from "react";
-import type { TimeOfDay } from "@/three/world/timeOfDay";
+import type { TimeOfDay, Weather } from "@/three/world/timeOfDay";
 
 export interface AmbientAudio {
   ensure(): void;
   setEnabled(value: boolean): void;
   setScene(areaKey: string, time: TimeOfDay): void;
+  setWeather(weather: Weather): void;
   dispose(): void;
 }
 
@@ -15,9 +16,11 @@ export function createAmbient(): AmbientAudio {
   let noise: AudioBuffer | null = null;
   let windGain: GainNode | null = null;
   let waterGain: GainNode | null = null;
+  let rainGain: GainNode | null = null;
   let birdTimer: number | null = null;
   let enabled = true;
   let scene = { areaKey: "home", time: "evening" as TimeOfDay };
+  let weather: Weather = "sunny";
 
   function buildNoise(ctx: AudioContext) {
     const length = Math.floor(ctx.sampleRate * 3);
@@ -83,6 +86,16 @@ export function createAmbient(): AmbientAudio {
     waterGain.gain.value = 0;
     waterSource.connect(waterFilter).connect(waterGain).connect(master);
 
+    // 雨
+    const rainSource = loopNoise(context, noise);
+    const rainFilter = context.createBiquadFilter();
+    rainFilter.type = "bandpass";
+    rainFilter.frequency.value = 1700;
+    rainFilter.Q.value = 0.4;
+    rainGain = context.createGain();
+    rainGain.gain.value = 0;
+    rainSource.connect(rainFilter).connect(rainGain).connect(master);
+
     applyScene(0.4);
     scheduleBirds();
   }
@@ -91,6 +104,9 @@ export function createAmbient(): AmbientAudio {
     if (!context || !waterGain) return;
     const target = scene.areaKey === "discovery_isle" ? 0.05 : scene.areaKey === "memory_forest" ? 0.012 : 0;
     waterGain.gain.setTargetAtTime(target, context.currentTime, fade);
+    if (rainGain) {
+      rainGain.gain.setTargetAtTime(weather === "rain" ? 0.075 : 0, context.currentTime, fade);
+    }
   }
 
   function chirp() {
@@ -141,6 +157,7 @@ export function createAmbient(): AmbientAudio {
     if (birdTimer !== null) window.clearInterval(birdTimer);
     birdTimer = window.setInterval(() => {
       if (!enabled) return;
+      if (weather === "rain") return;
       if (scene.time === "night") {
         if (Math.random() < 0.7) cricket();
         return;
@@ -162,6 +179,11 @@ export function createAmbient(): AmbientAudio {
       scene = { areaKey, time };
       if (changed) applyScene();
     },
+    setWeather(value: Weather) {
+      if (weather === value) return;
+      weather = value;
+      applyScene();
+    },
     dispose() {
       if (birdTimer !== null) window.clearInterval(birdTimer);
       birdTimer = null;
@@ -170,6 +192,7 @@ export function createAmbient(): AmbientAudio {
       master = null;
       windGain = null;
       waterGain = null;
+      rainGain = null;
     },
   };
 }
@@ -179,10 +202,12 @@ export function useWorldAmbient({
   enabled,
   areaKey,
   time,
+  weather,
 }: {
   enabled: boolean;
   areaKey: string;
   time: TimeOfDay;
+  weather: Weather;
 }) {
   const audio = useMemo(() => createAmbient(), []);
 
@@ -193,6 +218,10 @@ export function useWorldAmbient({
   useEffect(() => {
     audio.setScene(areaKey, time);
   }, [audio, areaKey, time]);
+
+  useEffect(() => {
+    audio.setWeather(weather);
+  }, [audio, weather]);
 
   useEffect(() => {
     const start = () => audio.ensure();

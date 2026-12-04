@@ -9,7 +9,7 @@ import { AREA_LAYOUT, buildAreaColliders } from "./worldLayout";
 import { setTextureQuality } from "./textures";
 import type { QualityTier } from "../deviceProfile";
 import { PlayerControls, type Interactable } from "../controls/PlayerControls";
-import { TIME_PRESETS, type TimeOfDay } from "./timeOfDay";
+import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
 
 export type WorldMode = "walk" | "orbit";
 
@@ -26,18 +26,38 @@ interface WorldCanvasProps {
   onLockFailed?: () => void;
   sound?: boolean;
   time?: TimeOfDay;
+  weather?: Weather;
 }
 
 /** 時間帯に応じて背景・霧・露出を切り替える。 */
-function TimeEnvironment({ time }: { time: TimeOfDay }) {
+function TimeEnvironment({
+  time,
+  weather,
+  interior,
+}: {
+  time: TimeOfDay;
+  weather: Weather;
+  interior: boolean;
+}) {
   const { scene, gl } = useThree();
 
   useEffect(() => {
     const preset = TIME_PRESETS[time];
-    scene.background = new THREE.Color(preset.background);
-    scene.fog = new THREE.Fog(preset.fog, 38, 100);
-    gl.toneMappingExposure = preset.exposure;
-  }, [scene, gl, time]);
+    const sky = WEATHER_PRESETS[weather];
+    const nighttime = time === "night" && sky.fogTint !== null;
+
+    const fogColor = new THREE.Color(sky.fogTint ?? preset.fog);
+    const backgroundColor = new THREE.Color(sky.fogTint ?? preset.background);
+    if (nighttime) {
+      fogColor.multiplyScalar(0.22);
+      backgroundColor.multiplyScalar(0.2);
+    }
+
+    scene.background = backgroundColor;
+    scene.fog = new THREE.Fog(fogColor, sky.fogNear, sky.fogFar);
+    const interiorScale = interior && time === "night" ? 0.72 : 1;
+    gl.toneMappingExposure = preset.exposure * sky.exposureScale * interiorScale;
+  }, [scene, gl, time, weather, interior]);
 
   return null;
 }
@@ -69,6 +89,7 @@ export function WorldCanvas({
   onLockFailed,
   sound = true,
   time = "evening",
+  weather = "sunny",
   focusedId,
   onSelect,
   shadows = false,
@@ -106,15 +127,26 @@ export function WorldCanvas({
       }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
       onCreated={({ scene }) => {
-        scene.background = new THREE.Color(TIME_PRESETS[time].background);
-        scene.fog = new THREE.Fog(TIME_PRESETS[time].fog, 38, 100);
+        scene.background = new THREE.Color(
+          WEATHER_PRESETS[weather].fogTint ?? TIME_PRESETS[time].background,
+        );
+        scene.fog = new THREE.Fog(
+          WEATHER_PRESETS[weather].fogTint ?? TIME_PRESETS[time].fog,
+          WEATHER_PRESETS[weather].fogNear,
+          WEATHER_PRESETS[weather].fogFar,
+        );
       }}
     >
       <WorldProbe />
-      <TimeEnvironment time={time} />
+      <TimeEnvironment time={time} weather={weather} interior={areaKey === "home_interior"} />
       <Suspense fallback={null}>
         {areaKey === "home_interior" ? (
-          <InteriorScene objects={world.objects} focusedId={focusedId} onSelect={onSelect} />
+          <InteriorScene
+            objects={world.objects}
+            focusedId={focusedId}
+            onSelect={onSelect}
+            time={time}
+          />
         ) : (
           <WorldScene
             world={world}
@@ -123,6 +155,7 @@ export function WorldCanvas({
             onSelect={onSelect}
             tier={tier}
             time={time}
+            weather={weather}
           />
         )}
       </Suspense>
@@ -144,8 +177,8 @@ export function WorldCanvas({
           dampingFactor={0.08}
           rotateSpeed={0.5}
           zoomSpeed={0.7}
-          minDistance={5.5}
-          maxDistance={34}
+          minDistance={areaKey === "home_interior" ? 1.2 : 5.5}
+          maxDistance={areaKey === "home_interior" ? 4.6 : 34}
           maxPolarAngle={Math.PI * 0.48}
           minPolarAngle={Math.PI * 0.16}
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}

@@ -25,6 +25,7 @@ export function HomePage() {
   const [changesDismissed, setChangesDismissed] = useState(false);
   const [selectedMemory, setSelectedMemory] = useState<string | null>(null);
   const time = useWorldPrefs((state) => state.time);
+  const weather = useWorldPrefs((state) => state.weather);
 
   const worldQuery = useQuery({
     queryKey: ["world"],
@@ -100,7 +101,7 @@ export function HomePage() {
         <div className="bezel relative overflow-hidden rounded-2xl border border-line bg-[#0f131b]">
           <div className="h-[15rem] w-full sm:h-[24rem]">
             <Suspense fallback={<div className="size-full bg-gradient-to-b from-[#18202c] to-[#0e1219]" />}>
-              <WorldPreview world={world} tier={profile.tier} time={time} />
+              <WorldPreview world={world} tier={profile.tier} time={time} weather={weather} />
             </Suspense>
           </div>
 

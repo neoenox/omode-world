@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
-import { TIME_PRESETS, type TimeOfDay } from "./timeOfDay";
+import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
 import {
   grassTexture,
   patchTexture,
@@ -36,7 +36,13 @@ export function ContactShadow({
   );
 }
 
-export function Sky({ time = "evening" }: { time?: TimeOfDay }) {
+export function Sky({
+  time = "evening",
+  weather = "sunny",
+}: {
+  time?: TimeOfDay;
+  weather?: Weather;
+}) {
   const material = useMemo(() => {
     const preset = TIME_PRESETS[time];
     return new THREE.ShaderMaterial({
@@ -49,6 +55,7 @@ export function Sky({ time = "evening" }: { time?: TimeOfDay }) {
           value: new THREE.Vector3(...preset.sky.sunDirection).normalize(),
         },
         night: { value: preset.sky.night },
+        gray: { value: WEATHER_PRESETS[weather].gray },
       },
       vertexShader: `
         varying vec3 vWorldPosition;
@@ -65,6 +72,7 @@ export function Sky({ time = "evening" }: { time?: TimeOfDay }) {
         uniform vec3 sunColor;
         uniform vec3 sunDirection;
         uniform float night;
+        uniform float gray;
         varying vec3 vWorldPosition;
 
         float hash(vec3 p) {
@@ -84,13 +92,17 @@ export function Sky({ time = "evening" }: { time?: TimeOfDay }) {
           // 地平線の霞
           sky = mix(sky, vec3(1.0, 0.94, 0.85), smoothstep(0.12, -0.06, h) * 0.35 * (1.0 - night));
 
+          // 雨・雪のときは空を灰色に寄せる
+          vec3 overcast = mix(vec3(0.56, 0.61, 0.67), vec3(0.05, 0.07, 0.1), night);
+          sky = mix(sky, overcast, gray);
+
           // 夜の星
           if (night > 0.5) {
             vec3 cell = floor(dir * 320.0);
             float rnd = hash(cell);
             float star = smoothstep(0.9962, 1.0, rnd) * smoothstep(0.03, 0.26, h);
             float twinkle = 0.7 + 0.3 * sin(hash(cell + 3.1) * 40.0);
-            sky += vec3(0.86, 0.92, 1.0) * star * 1.5 * twinkle;
+            sky += vec3(0.86, 0.92, 1.0) * star * 1.5 * twinkle * (1.0 - gray);
           }
 
           gl_FragColor = vec4(sky, 1.0);
@@ -100,7 +112,7 @@ export function Sky({ time = "evening" }: { time?: TimeOfDay }) {
       depthWrite: false,
       fog: false,
     });
-  }, [time]);
+  }, [time, weather]);
 
   return (
     <mesh material={material}>

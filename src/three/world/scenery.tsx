@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
 import { woodTexture } from "./textures";
 
 /** 低木。家の基礎まわりに置く。 */
@@ -287,6 +289,77 @@ export function DistantTrees({ count = 8 }: { count?: number }) {
       {trees.map(([x, z, scale, tint], index) => (
         <FarTree key={index} position={[x, 0, z]} scale={scale} tint={tint} />
       ))}
+    </group>
+  );
+}
+
+/** 雨・雪。カメラの周りに降らせて、地面に着いたら上へ戻す。 */
+export function Precipitation({
+  kind,
+  count = 1000,
+}: {
+  kind: "rain" | "snow";
+  count?: number;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const { camera } = useThree();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const particles = useMemo(
+    () =>
+      Array.from({ length: count }, () => ({
+        x: (Math.random() - 0.5) * 36,
+        z: (Math.random() - 0.5) * 36,
+        y: Math.random() * 18,
+        speed: kind === "rain" ? 13 + Math.random() * 7 : 1.1 + Math.random() * 0.9,
+        sway: Math.random() * Math.PI * 2,
+        size: kind === "rain" ? 1 : 0.6 + Math.random() * 0.8,
+      })),
+    [count, kind],
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    if (group.current) {
+      group.current.position.set(camera.position.x, 0, camera.position.z);
+    }
+    const instance = mesh.current;
+    if (!instance) return;
+
+    const elapsed = state.clock.elapsedTime;
+    particles.forEach((particle, index) => {
+      particle.y -= particle.speed * dt;
+      if (particle.y < 0) {
+        particle.y += 18;
+        particle.x = (Math.random() - 0.5) * 36;
+        particle.z = (Math.random() - 0.5) * 36;
+      }
+      const sway = kind === "snow" ? Math.sin(elapsed * 0.9 + particle.sway) * 0.7 : 0;
+      dummy.position.set(particle.x + sway, particle.y, particle.z);
+      dummy.rotation.set(kind === "snow" ? 0 : 0.1, 0, kind === "snow" ? 0 : 0.08);
+      dummy.scale.setScalar(particle.size);
+      dummy.updateMatrix();
+      instance.setMatrixAt(index, dummy.matrix);
+    });
+    instance.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group ref={group}>
+      <instancedMesh ref={mesh} args={[undefined, undefined, count]} frustumCulled={false}>
+        {kind === "rain" ? (
+          <boxGeometry args={[0.014, 0.46, 0.014]} />
+        ) : (
+          <sphereGeometry args={[0.03, 5, 4]} />
+        )}
+        <meshBasicMaterial
+          color={kind === "rain" ? "#cfe2ef" : "#ffffff"}
+          transparent
+          opacity={kind === "rain" ? 0.45 : 0.9}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </instancedMesh>
     </group>
   );
 }

@@ -20,7 +20,7 @@ export const AREA_LAYOUT: Record<string, AreaLayout> = {
   art_town: { spawn: [0, 9.5], orbit: [11, 7.5, 14], ground: 46 },
   memory_forest: { spawn: [0, 9], orbit: [11, 7.5, 13], ground: 44 },
   discovery_isle: { spawn: [0, 8.5], orbit: [10, 7, 12], ground: 70 },
-  home_interior: { spawn: [0, 2.4], orbit: [0, 3.2, 7], ground: 12 },
+  home_interior: { spawn: [0, 2.4], orbit: [0, 2.15, 2.85], ground: 12 },
 };
 
 export function buildAreaColliders(areaKey: string): WallBox[] {

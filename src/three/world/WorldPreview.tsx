@@ -4,7 +4,7 @@ import type { WorldSummary } from "@shared/types/world";
 import { WorldScene } from "./WorldScene";
 import { setTextureQuality } from "./textures";
 import type { QualityTier } from "../deviceProfile";
-import type { TimeOfDay } from "./timeOfDay";
+import type { TimeOfDay, Weather } from "./timeOfDay";
 
 function PreviewInvalidator() {
   const { invalidate } = useThree();
@@ -23,10 +23,12 @@ export function WorldPreview({
   world,
   tier = "B",
   time = "evening",
+  weather = "sunny",
 }: {
   world: WorldSummary;
   tier?: QualityTier;
   time?: TimeOfDay;
+  weather?: Weather;
 }) {
   useMemo(() => {
     setTextureQuality(tier === "C" ? 128 : tier === "B" ? 192 : 256);
@@ -46,7 +48,7 @@ export function WorldPreview({
     >
       <PreviewInvalidator />
       <Suspense fallback={null}>
-        <WorldScene world={world} tier={tier} time={time} />
+        <WorldScene world={world} tier={tier} time={time} weather={weather} />
       </Suspense>
     </Canvas>
   );

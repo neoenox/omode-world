@@ -10,7 +10,7 @@ import { ExhibitDetailSheet } from "@/features/exhibits/ExhibitDetailSheet";
 import type { WorldMode } from "@/three/world/WorldCanvas";
 import { useWorldAmbient } from "@/three/controls/ambient";
 import { useWorldPrefs } from "@/stores/worldPrefs";
-import { TIME_PRESETS, type TimeOfDay } from "@/three/world/timeOfDay";
+import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "@/three/world/timeOfDay";
 
 const WorldCanvas = lazy(() =>
   import("@/three/world/WorldCanvas").then((module) => ({ default: module.WorldCanvas })),
@@ -54,8 +54,12 @@ export function WorldPage() {
   const setSound = useWorldPrefs((state) => state.setSound);
   const time = useWorldPrefs((state) => state.time);
   const setTime = useWorldPrefs((state) => state.setTime);
+  const weather = useWorldPrefs((state) => state.weather);
+  const setWeather = useWorldPrefs((state) => state.setWeather);
+  const footsteps = useWorldPrefs((state) => state.footsteps);
+  const ambient = useWorldPrefs((state) => state.ambient);
 
-  useWorldAmbient({ enabled: sound, areaKey, time });
+  useWorldAmbient({ enabled: sound && ambient, areaKey, time, weather });
   const mode: WorldMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
@@ -97,8 +101,9 @@ export function WorldPage() {
               tier={profile.tier}
               fallback={lockFailed}
               onLockFailed={() => setLockFailed(true)}
-              sound={sound}
+              sound={sound && footsteps}
               time={time}
+              weather={weather}
               focusedId={focusedId}
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}
@@ -133,7 +138,7 @@ export function WorldPage() {
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-full bg-black/35 p-0.5 ring-1 ring-white/10 backdrop-blur">
+          <div className="hidden overflow-hidden rounded-full bg-black/35 p-0.5 ring-1 ring-white/10 backdrop-blur sm:flex">
             {(Object.keys(TIME_PRESETS) as TimeOfDay[]).map((key) => (
               <button
                 key={key}
@@ -147,7 +152,43 @@ export function WorldPage() {
                 {TIME_PRESETS[key].label}
               </button>
             ))}
+            <span className="mx-1 my-1 w-px bg-white/15" />
+            {(Object.keys(WEATHER_PRESETS) as Weather[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setWeather(key)}
+                aria-pressed={weather === key}
+                className={`rounded-full px-2.5 py-1 text-[11px] transition ${
+                  weather === key ? "bg-lamp font-medium text-[#1a1206]" : "text-white/70 hover:text-white"
+                }`}
+              >
+                {WEATHER_PRESETS[key].label}
+              </button>
+            ))}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const keys = Object.keys(TIME_PRESETS) as TimeOfDay[];
+              setTime(keys[(keys.indexOf(time) + 1) % keys.length]);
+            }}
+            aria-label={`時間帯: ${TIME_PRESETS[time].label}（押すと切り替え）`}
+            className="grid size-9 place-items-center rounded-full bg-black/35 text-[11px] font-medium text-white/85 ring-1 ring-white/10 backdrop-blur sm:hidden"
+          >
+            {TIME_PRESETS[time].label}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const keys = Object.keys(WEATHER_PRESETS) as Weather[];
+              setWeather(keys[(keys.indexOf(weather) + 1) % keys.length]);
+            }}
+            aria-label={`天気: ${WEATHER_PRESETS[weather].label}（押すと切り替え）`}
+            className="grid size-9 place-items-center rounded-full bg-black/35 text-[11px] font-medium text-white/85 ring-1 ring-white/10 backdrop-blur sm:hidden"
+          >
+            {WEATHER_PRESETS[weather].label}
+          </button>
           <button
             type="button"
             onClick={() => setSound(!sound)}

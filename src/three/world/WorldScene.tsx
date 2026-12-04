@@ -13,8 +13,8 @@ import {
   Sky,
   Tree,
 } from "./decor";
-import { DistantTrees, GardenProps } from "./scenery";
-import { TIME_PRESETS, type TimeOfDay } from "./timeOfDay";
+import { DistantTrees, GardenProps, Precipitation } from "./scenery";
+import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
 import type { QualityTier } from "../deviceProfile";
 
 interface WorldSceneProps {
@@ -25,6 +25,7 @@ interface WorldSceneProps {
   onSelect?: (memoryId: string) => void;
   tier?: QualityTier;
   time?: TimeOfDay;
+  weather?: Weather;
 }
 
 function WorldObjectView({
@@ -315,6 +316,7 @@ export function WorldScene({
   onSelect,
   tier = "B",
   time = "evening",
+  weather = "sunny",
 }: WorldSceneProps) {
   const isHome = areaKey === "home" || areaKey === "garden";
   const visibleAreas = isHome ? new Set(["home", "garden"]) : new Set([areaKey]);
@@ -322,7 +324,7 @@ export function WorldScene({
 
   return (
     <>
-      <Sky time={time} />
+      <Sky time={time} weather={weather} />
       <Ground areaKey={areaKey} grassCount={grassCount} />
       {isHome ? (
         <>
@@ -337,6 +339,25 @@ export function WorldScene({
       {areaKey === "memory_forest" ? <MemoryForest /> : null}
       {areaKey === "discovery_isle" ? <DiscoveryIsle /> : null}
 
+      {weather !== "sunny" ? (
+        <Precipitation
+          kind={weather}
+          count={
+            weather === "rain"
+              ? tier === "A"
+                ? 1600
+                : tier === "B"
+                  ? 1100
+                  : 520
+              : tier === "A"
+                ? 900
+                : tier === "B"
+                  ? 620
+                  : 300
+          }
+        />
+      ) : null}
+
       {world.objects.filter((object) => visibleAreas.has(object.areaKey)).map((object) => (
         <WorldObjectView
           key={object.id}
@@ -350,12 +371,13 @@ export function WorldScene({
         args={[
           TIME_PRESETS[time].hemisphere.sky,
           TIME_PRESETS[time].hemisphere.ground,
-          TIME_PRESETS[time].hemisphere.intensity,
+          TIME_PRESETS[time].hemisphere.intensity *
+            (weather === "rain" ? 0.8 : weather === "snow" ? 0.95 : 1),
         ]}
       />
       <directionalLight
         position={TIME_PRESETS[time].light.position}
-        intensity={TIME_PRESETS[time].light.intensity}
+        intensity={TIME_PRESETS[time].light.intensity * WEATHER_PRESETS[weather].lightScale}
         color={TIME_PRESETS[time].light.color}
         castShadow
         shadow-mapSize={[1536, 1536]}
