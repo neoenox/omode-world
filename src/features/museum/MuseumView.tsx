@@ -40,6 +40,7 @@ export function MuseumView() {
 
   const requested = searchParams.get("mode");
   const [modeOverride, setModeOverride] = useState<ViewMode | null>(null);
+  const [lockFailed, setLockFailed] = useState(false);
   const mode: ViewMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (requested === "gallery" ? "orbit" : "walk");
@@ -104,6 +105,8 @@ export function MuseumView() {
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}
               maxDpr={profile.maxDpr}
+              fallback={lockFailed}
+              onLockFailed={() => setLockFailed(true)}
             />
           </Suspense>
         )}
@@ -141,12 +144,12 @@ export function MuseumView() {
         </Link>
       </header>
 
-      {mode === "walk" && !locked && !detailId ? (
+      {mode === "walk" && !locked && !detailId && !lockFailed ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="pointer-events-auto rounded-2xl border border-white/10 bg-black/45 px-6 py-5 text-center text-paper backdrop-blur">
             <p className="font-display text-lg">クリックして歩く</p>
             <p className="mt-2 text-xs text-paper/65">
-              WASD 移動 / マウス 視点 / E で見る / ESC で解除
+              WASD 移動 / マウス 視点 / E またはクリックで見る / ESC で解除
             </p>
           </div>
         </div>
@@ -155,6 +158,14 @@ export function MuseumView() {
       {mode === "walk" && locked ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <span className="size-1.5 rounded-full bg-paper/70" />
+        </div>
+      ) : null}
+
+      {mode === "walk" && lockFailed && !detailId ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
+          <div className="rounded-full bg-black/45 px-5 py-2 text-xs text-white/85 backdrop-blur">
+            ドラッグで視点 / WASD で移動 / 中央の展示物をクリックで見る
+          </div>
         </div>
       ) : null}
 
@@ -210,7 +221,7 @@ function FocusPrompt() {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
       <div className="rounded-full border border-white/15 bg-black/55 px-5 py-2 text-sm text-paper backdrop-blur">
-        <span className="mr-2 rounded border border-white/30 px-1.5 py-0.5 text-[10px] tracking-widest">E</span>
+        <span className="mr-2 rounded border border-white/30 px-1.5 py-0.5 text-[10px] tracking-widest">E / クリック</span>
         {title.data ?? "見る"}
       </div>
     </div>

@@ -21,6 +21,8 @@ interface WorldCanvasProps {
   onSelect?: (memoryId: string) => void;
   shadows?: boolean;
   maxDpr?: number;
+  fallback?: boolean;
+  onLockFailed?: () => void;
 }
 
 function WorldProbe() {
@@ -46,6 +48,8 @@ export function WorldCanvas({
   areaKey,
   mode,
   tier = "B",
+  fallback = false,
+  onLockFailed,
   focusedId,
   onSelect,
   shadows = false,
@@ -102,7 +106,13 @@ export function WorldCanvas({
       </Suspense>
 
       {mode === "walk" ? (
-        <PlayerControls colliders={colliders} interactables={interactables} spawn={layout.spawn} />
+        <PlayerControls
+          colliders={colliders}
+          interactables={interactables}
+          spawn={layout.spawn}
+          fallback={fallback}
+          onLockFailed={onLockFailed}
+        />
       ) : (
         <OrbitControls
           target={[0, 1.6, 0]}

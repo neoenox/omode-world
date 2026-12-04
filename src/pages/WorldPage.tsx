@@ -30,6 +30,7 @@ export function WorldPage() {
 
   const [modeOverride, setModeOverride] = useState<WorldMode | null>(null);
   const [areaKey, setAreaKey] = useState<string>(searchParams.get("area") ?? "home");
+  const [lockFailed, setLockFailed] = useState(false);
   const mode: WorldMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
@@ -69,6 +70,8 @@ export function WorldPage() {
               areaKey={areaKey}
               mode={mode}
               tier={profile.tier}
+              fallback={lockFailed}
+              onLockFailed={() => setLockFailed(true)}
               focusedId={focusedId}
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}
@@ -153,6 +156,14 @@ export function WorldPage() {
         </div>
       ) : null}
 
+      {mode === "walk" && lockFailed && !detailId ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
+          <div className="rounded-full bg-black/45 px-5 py-2 text-xs text-white/85 backdrop-blur">
+            ドラッグで視点 / WASD で移動 / 中央の展示物をクリックで見る
+          </div>
+        </div>
+      ) : null}
+
       {isInterior ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center">
           <button
@@ -165,11 +176,11 @@ export function WorldPage() {
         </div>
       ) : null}
 
-      {mode === "walk" && !locked && !detailId ? (
+      {mode === "walk" && !locked && !detailId && !lockFailed ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="pointer-events-auto rounded-2xl border border-white/15 bg-black/40 px-6 py-5 text-center text-white backdrop-blur">
+          <div className="pointer-events-none rounded-2xl border border-white/15 bg-black/40 px-6 py-5 text-center text-white backdrop-blur select-none">
             <p className="font-display text-lg">クリックして世界を歩く</p>
-            <p className="mt-2 text-xs text-white/70">WASD 移動 / マウス 視点 / E で見る / ESC で解除</p>
+            <p className="mt-2 text-xs text-white/70">WASD 移動 / マウス 視点 / E またはクリックで見る / ESC で解除</p>
           </div>
         </div>
       ) : null}
@@ -183,7 +194,7 @@ export function WorldPage() {
       {mode === "walk" && locked && focusedMemory ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
           <div className="rounded-full border border-white/20 bg-black/45 px-5 py-2 text-sm text-white backdrop-blur">
-            <span className="mr-2 rounded border border-white/30 px-1.5 py-0.5 text-[10px] tracking-widest">E</span>
+            <span className="mr-2 rounded border border-white/30 px-1.5 py-0.5 text-[10px] tracking-widest">E / クリック</span>
             {focusedMemory.title}
           </div>
         </div>

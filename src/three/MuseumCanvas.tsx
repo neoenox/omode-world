@@ -16,6 +16,8 @@ interface MuseumCanvasProps {
   onSelect?: (id: string) => void;
   shadows: boolean;
   maxDpr: number;
+  fallback?: boolean;
+  onLockFailed?: () => void;
 }
 
 function SceneProbe() {
@@ -51,7 +53,16 @@ function SceneProbe() {
   return null;
 }
 
-export function MuseumCanvas({ scene, mode, focusedId, onSelect, shadows, maxDpr }: MuseumCanvasProps) {
+export function MuseumCanvas({
+  scene,
+  mode,
+  focusedId,
+  onSelect,
+  shadows,
+  maxDpr,
+  fallback = false,
+  onLockFailed,
+}: MuseumCanvasProps) {
   const colliders = useMemo(() => buildColliders(), []);
 
   const rooms = useMemo(
@@ -118,7 +129,12 @@ export function MuseumCanvas({ scene, mode, focusedId, onSelect, shadows, maxDpr
       </Suspense>
 
       {mode === "walk" ? (
-        <PlayerControls colliders={colliders} interactables={interactables} />
+        <PlayerControls
+          colliders={colliders}
+          interactables={interactables}
+          fallback={fallback}
+          onLockFailed={onLockFailed}
+        />
       ) : (
         <OrbitControls
           target={[-0.5, 1.4, -11.5]}

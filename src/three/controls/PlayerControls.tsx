@@ -22,6 +22,9 @@ interface PlayerControlsProps {
   interactables: Interactable[];
   /** 開始位置 (x, z)。既定はミュージアムのエントランス */
   spawn?: [number, number];
+  /** ポインタロックが使えない環境向けのドラッグ視点 */
+  fallback?: boolean;
+  onLockFailed?: () => void;
 }
 
 function blocked(x: number, z: number, colliders: WallBox[]): boolean {
@@ -82,11 +85,18 @@ function segmentBlocked(
   return false;
 }
 
-export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: PlayerControlsProps) {
+export function PlayerControls({
+  colliders,
+  interactables,
+  spawn = [0, 2.6],
+  fallback = false,
+  onLockFailed,
+}: PlayerControlsProps) {
   const { camera, gl } = useThree();
   const setFocused = useExplorationStore((state) => state.setFocused);
   const openDetail = useExplorationStore((state) => state.openDetail);
   const setLocked = useExplorationStore((state) => state.setLocked);
+  const detailId = useExplorationStore((state) => state.detailId);
 
   const yaw = useRef(0);
   const pitch = useRef(0);
@@ -96,6 +106,7 @@ export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: P
   const focusRef = useRef<string | null>(null);
   const focusTimer = useRef(0);
   const frameCount = useRef(0);
+  const dragDistance = useRef(0);
 
   // 開発時の動作確認用（本番ビルドには含まれない）
   useEffect(() => {
@@ -127,12 +138,23 @@ export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: P
   }, [camera]);
 
   useEffect(() => {
+    if (fallback) setLocked(true);
+  }, [fallback, setLocked]);
+
+  useEffect(() => {
     const canvas = gl.domElement;
+
+    const open = (id: string) => {
+      // カーソルを戻してから詳細を開く（閉じる・スクロールができるように）
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      keys.current.clear();
+      openDetail(id);
+    };
 
     const onKeyDown = (event: KeyboardEvent) => {
       keys.current.add(event.code);
       if (event.code === "KeyE" && focusRef.current) {
-        openDetail(focusRef.current);
+        open(focusRef.current);
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -144,14 +166,50 @@ export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: P
       pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.0022, -1.15, 1.15);
     };
     const onClick = () => {
+      if (fallback) {
+        // ドラッグしていないクリックだけを「見る」とみなす
+        if (dragDistance.current < 6 && focusRef.current) open(focusRef.current);
+        return;
+      }
       if (document.pointerLockElement !== canvas) {
         void canvas.requestPointerLock();
+        return;
       }
+      // ロック中はクリックでも注視中の展示物を開く
+      if (focusRef.current) open(focusRef.current);
     };
     const onLockChange = () => {
       const locked = document.pointerLockElement === canvas;
-      setLocked(locked);
+      setLocked(locked || fallback);
       if (!locked) keys.current.clear();
+    };
+    const onLockError = () => {
+      onLockFailed?.();
+    };
+
+    // ドラッグ視点（フォールバック時のみ）
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!fallback || event.button !== 0) return;
+      dragging = true;
+      dragDistance.current = 0;
+      lastX = event.clientX;
+      lastY = event.clientY;
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!fallback || !dragging) return;
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      dragDistance.current += Math.abs(dx) + Math.abs(dy);
+      yaw.current -= dx * 0.004;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - dy * 0.004, -1.15, 1.15);
+    };
+    const onPointerUp = () => {
+      dragging = false;
     };
     const onBlur = () => keys.current.clear();
 
@@ -160,7 +218,11 @@ export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: P
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
+    document.addEventListener("pointerlockerror", onLockError);
     canvas.addEventListener("click", onClick);
+    canvas.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
 
     return () => {
       window.removeEventListener("keydown", onKeyDown);
@@ -168,15 +230,25 @@ export function PlayerControls({ colliders, interactables, spawn = [0, 2.6] }: P
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("pointerlockchange", onLockChange);
+      document.removeEventListener("pointerlockerror", onLockError);
       canvas.removeEventListener("click", onClick);
-      setLocked(false);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      if (!fallback) setLocked(false);
       setFocused(null);
     };
-  }, [camera, gl, openDetail, setFocused, setLocked]);
+  }, [camera, gl, openDetail, setFocused, setLocked, fallback, onLockFailed]);
 
   useFrame((_, delta) => {
     frameCount.current += 1;
     const dt = Math.min(delta, 0.05);
+    // 詳細を開いている間は操作を止める（背面で動き続けないように）
+    if (detailId) {
+      velocity.current.set(0, 0, 0);
+      keys.current.clear();
+      return;
+    }
     const pressed = keys.current;
 
     let forward = 0;
