@@ -36,6 +36,12 @@ export async function deleteMemoryByTitle(page: Page, title: string): Promise<vo
   });
 }
 
+/** 3D確認用のサンプル記録を用意する（既にあれば何もしない）。 */
+export async function ensureSeed(page: Page): Promise<void> {
+  const response = await page.request.post("/api/dev/seed-exhibits", { data: {} });
+  expect(response.ok(), "サンプル記録の作成に失敗しました").toBeTruthy();
+}
+
 /** 1x1 の PNG（アップロード用）。 */
 export const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",

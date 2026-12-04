@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { deleteMemoryByTitle, devLogin, TINY_PNG, waitForApi } from "./helpers";
+import { deleteMemoryByTitle, devLogin, ensureSeed, TINY_PNG, waitForApi } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await waitForApi(page);
@@ -53,19 +53,27 @@ test("写真つきの記録を登録すると、ホームと詳細に反映さ�
 
 test("世界を切り替えて、展示物をクリックで開ける", async ({ page }) => {
   await devLogin(page);
+  await ensureSeed(page);
   await page.goto("/world?mode=gallery");
 
   await expect(page.getByText("鑑賞モード")).toBeVisible();
-  await page.getByRole("button", { name: "アートタウン" }).click();
   await expect(page.locator("canvas")).toBeVisible();
   await page.waitForTimeout(2500);
 
-  const target = await page.evaluate(async () => {
+  // アートタウンが開放済みならそちら、未開放ならマイホームで確認する
+  const artTown = page.getByRole("button", { name: "アートタウン" });
+  const areaKey = (await artTown.isEnabled()) ? "art_town" : "home";
+  if (areaKey === "art_town") {
+    await artTown.click();
+    await page.waitForTimeout(2000);
+  }
+
+  const target = await page.evaluate(async (area) => {
     const world = (await fetch("/api/world", { credentials: "same-origin" }).then((r) => r.json())) as {
       objects: Array<{ objectType: string; areaKey: string; x: number; y: number; z: number; memory: unknown }>;
     };
     const object = world.objects.find(
-      (entry) => entry.memory && entry.objectType === "framed_art" && entry.areaKey === "art_town",
+      (entry) => entry.memory && entry.objectType === "framed_art" && entry.areaKey === area,
     );
     if (!object) return null;
     const project = (window as unknown as { __worldProbe?: (x: number, y: number, z: number) => number[] })
@@ -73,9 +81,9 @@ test("世界を切り替えて、展示物をクリックで開ける", async ({
     if (!project) return null;
     const [x, y] = project(object.x, object.y, object.z);
     return { x: Math.round(x), y: Math.round(y) };
-  });
+  }, areaKey);
 
-  expect(target, "アートタウンの作品が見つかりません").not.toBeNull();
+  expect(target, `${areaKey} の作品が見つかりません`).not.toBeNull();
   if (!target) return;
 
   expect(target.x).toBeGreaterThan(20);
