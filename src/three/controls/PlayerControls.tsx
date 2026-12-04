@@ -6,8 +6,8 @@ import { useExplorationStore } from "@/stores/explorationStore";
 
 const EYE_HEIGHT = 1.65;
 const PLAYER_RADIUS = 0.34;
-const WALK_SPEED = 3.1;
-const RUN_SPEED = 5.0;
+const WALK_SPEED = 4.7;
+const RUN_SPEED = 8.4;
 const INTERACT_DISTANCE = 2.9;
 
 export interface Interactable {

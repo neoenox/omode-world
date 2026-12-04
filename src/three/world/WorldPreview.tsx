@@ -37,7 +37,7 @@ export function WorldPreview({ world, tier = "B" }: { world: WorldSummary; tier?
     >
       <PreviewInvalidator />
       <Suspense fallback={null}>
-        <WorldScene world={world} />
+        <WorldScene world={world} tier={tier} />
       </Suspense>
     </Canvas>
   );

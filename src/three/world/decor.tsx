@@ -1,9 +1,10 @@
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AREA_LAYOUT, WORLD_LAYOUT } from "./worldLayout";
 import {
   grassTexture,
+  patchTexture,
   plasterTexture,
   roofTexture,
   shadowTexture,
@@ -34,15 +35,16 @@ export function ContactShadow({
   );
 }
 
-function Sky() {
+export function Sky() {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
-          topColor: { value: new THREE.Color("#6fa8dd") },
-          bottomColor: { value: new THREE.Color("#e6f1f7") },
-          offset: { value: 0.12 },
-          exponent: { value: 0.85 },
+          topColor: { value: new THREE.Color("#3d78b8") },
+          midColor: { value: new THREE.Color("#8fbfe4") },
+          horizonColor: { value: new THREE.Color("#ffe3bd") },
+          sunColor: { value: new THREE.Color("#ffd9a6") },
+          sunDirection: { value: new THREE.Vector3(12, 9, 7).normalize() },
         },
         vertexShader: `
           varying vec3 vWorldPosition;
@@ -54,13 +56,22 @@ function Sky() {
         `,
         fragmentShader: `
           uniform vec3 topColor;
-          uniform vec3 bottomColor;
-          uniform float offset;
-          uniform float exponent;
+          uniform vec3 midColor;
+          uniform vec3 horizonColor;
+          uniform vec3 sunColor;
+          uniform vec3 sunDirection;
           varying vec3 vWorldPosition;
           void main() {
-            float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
-            gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+            vec3 dir = normalize(vWorldPosition);
+            float h = clamp(dir.y, -1.0, 1.0);
+            vec3 sky = mix(horizonColor, midColor, smoothstep(-0.02, 0.3, h));
+            sky = mix(sky, topColor, smoothstep(0.24, 0.82, h));
+            float sun = max(dot(dir, normalize(sunDirection)), 0.0);
+            sky += sunColor * pow(sun, 320.0) * 2.2;
+            sky += sunColor * pow(sun, 9.0) * 0.16;
+            // 地平線の霞
+            sky = mix(sky, vec3(1.0, 0.94, 0.85), smoothstep(0.12, -0.06, h) * 0.35);
+            gl_FragColor = vec4(sky, 1.0);
           }
         `,
         side: THREE.BackSide,
@@ -72,12 +83,10 @@ function Sky() {
 
   return (
     <mesh material={material}>
-      <sphereGeometry args={[130, 32, 16]} />
+      <sphereGeometry args={[130, 40, 20]} />
     </mesh>
   );
 }
-
-export { Sky };
 
 function PathStones() {
   const stones = useMemo(() => {
@@ -101,30 +110,34 @@ function PathStones() {
       {stones.map((stone, index) => (
         <mesh
           key={index}
-          rotation-x={-Math.PI / 2}
-          rotation-z={stone.rot}
-          position={[stone.x, 0.016, stone.z]}
+          rotation-y={stone.rot}
+          position={[stone.x, 0.03, stone.z]}
           receiveShadow
+          castShadow
         >
-          <planeGeometry args={[stone.w, stone.d]} />
-          <meshStandardMaterial color={stone.shade} roughness={1} />
+          <boxGeometry args={[stone.w, 0.06, stone.d]} />
+          <meshStandardMaterial color={stone.shade} roughness={0.98} />
         </mesh>
       ))}
     </group>
   );
 }
 
-function GrassTufts() {
-  const tufts = useMemo(
+
+/** 地面の色むら。単調な緑をこわす。 */
+function GroundPatches() {
+  const texture = useMemo(() => patchTexture(), []);
+  const patches = useMemo(
     () =>
-      Array.from({ length: 54 }, (_, index) => {
-        const angle = index * 2.399;
-        const radius = 5.5 + (index % 13) * 1.5;
+      Array.from({ length: 16 }, (_, index) => {
+        const angle = index * 2.39996;
+        const radius = 4 + (((index * 17) % 100) / 100) * 21;
         return {
           x: Math.cos(angle) * radius,
-          z: Math.sin(angle) * radius * 0.85 + 3,
-          scale: 0.7 + (index % 5) * 0.16,
-          shade: index % 3 === 0 ? "#6c8a52" : index % 3 === 1 ? "#7d9b62" : "#5f7d48",
+          z: Math.sin(angle) * radius * 0.9 + 2,
+          size: 4 + (((index * 29) % 100) / 100) * 9,
+          color: index % 3 === 0 ? "#6d8d55" : index % 3 === 1 ? "#8dab70" : "#78985f",
+          rot: index * 0.7,
         };
       }),
     [],
@@ -132,24 +145,154 @@ function GrassTufts() {
 
   return (
     <group>
-      {tufts.map((tuft, index) => {
-        if (Math.abs(tuft.x) < 1.4 && tuft.z < 12 && tuft.z > -2.6) return null;
-        return (
-          <group key={index} position={[tuft.x, 0, tuft.z]} scale={tuft.scale}>
-            {[0, 1, 2].map((blade) => (
-              <mesh key={blade} position={[(blade - 1) * 0.08, 0.13, blade * 0.04]} rotation-y={blade * 0.5}>
-                <coneGeometry args={[0.045, 0.28 + blade * 0.04, 4]} />
-                <meshStandardMaterial color={tuft.shade} roughness={1} />
-              </mesh>
-            ))}
-          </group>
-        );
-      })}
+      {patches.map((patch, index) => (
+        <mesh
+          key={index}
+          rotation-x={-Math.PI / 2}
+          rotation-z={patch.rot}
+          position={[patch.x, 0.008, patch.z]}
+        >
+          <planeGeometry args={[patch.size, patch.size]} />
+          <meshBasicMaterial
+            map={texture}
+            color={patch.color}
+            transparent
+            opacity={0.55}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
     </group>
   );
 }
 
-export function Ground({ areaKey }: { areaKey: string }) {
+/** インスタンス化した草。1枚の三角形を数千本ばらまく。 */
+function GrassField({
+  count = 2400,
+  palette = ["#6f8f57", "#7d9b62", "#87a76b", "#5f7d48", "#93b077"],
+  radius = 24,
+  centerZ = 2.4,
+  skipHome = true,
+}: {
+  count?: number;
+  palette?: string[];
+  radius?: number;
+  centerZ?: number;
+  skipHome?: boolean;
+}) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const blade = useMemo(() => {
+    const geometry = new THREE.BufferGeometry();
+    const width = 0.06;
+    const height = 0.46;
+    geometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(
+        new Float32Array([-width, 0, 0, width, 0, 0, 0, height, 0.03]),
+        3,
+      ),
+    );
+    geometry.computeVertexNormals();
+    return geometry;
+  }, []);
+
+  const blades = useMemo(() => {
+    const items: Array<{ x: number; z: number; scale: number; rot: number; tilt: number; color: string }> = [];
+    for (let index = 0; index < count; index += 1) {
+      const angle = index * 2.39996;
+      const distance = 3 + Math.pow(index / count, 0.62) * radius;
+      const x = Math.cos(angle) * distance;
+      const z = Math.sin(angle) * distance * 0.92 + centerZ;
+
+      // 家の中と通路には生やさない
+      if (skipHome && Math.abs(x) < 4.4 && z > -9.6 && z < -2.4) continue;
+      if (skipHome && Math.abs(x) < 1.15 && z > -3.2 && z < 11.8) continue;
+
+      items.push({
+        x,
+        z,
+        scale: 0.6 + ((index * 37) % 100) / 100 * 0.9,
+        rot: ((index * 53) % 360) * (Math.PI / 180),
+        tilt: (((index * 29) % 100) / 100 - 0.5) * 0.35,
+        color: palette[index % palette.length],
+      });
+    }
+    return items;
+  }, [count, palette, radius, centerZ, skipHome]);
+
+  useLayoutEffect(() => {
+    const instance = mesh.current;
+    if (!instance) return;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    blades.forEach((item, index) => {
+      dummy.position.set(item.x, 0.01, item.z);
+      dummy.rotation.set(item.tilt, item.rot, item.tilt * 0.6);
+      dummy.scale.set(1, item.scale, 1);
+      dummy.updateMatrix();
+      instance.setMatrixAt(index, dummy.matrix);
+      instance.setColorAt(index, color.set(item.color));
+    });
+    instance.instanceMatrix.needsUpdate = true;
+    if (instance.instanceColor) instance.instanceColor.needsUpdate = true;
+    instance.count = blades.length;
+  }, [blades]);
+
+  return (
+    <instancedMesh ref={mesh} args={[blade, undefined, blades.length]} frustumCulled={false}>
+      <meshStandardMaterial side={THREE.DoubleSide} roughness={1} />
+    </instancedMesh>
+  );
+}
+
+/** 家のまわりの小さな草むら（形のあるクランプ）。 */
+function GrassClumps() {
+  const clumps = useMemo(
+    () => [
+      [-4.8, -2.1, 1.1],
+      [4.9, -2.3, 0.9],
+      [-6.2, 1.6, 1.2],
+      [5.6, 2.6, 1.0],
+      [-2.6, 12.2, 0.8],
+      [2.8, 12.3, 0.9],
+      [-9.4, 12.1, 1.1],
+      [9.6, 12.0, 1.0],
+      [-10.6, 2.2, 0.9],
+      [10.8, 6.4, 1.1],
+      [-1.9, 13.4, 0.7],
+      [1.7, 13.6, 0.8],
+    ] as const,
+    [],
+  );
+
+  return (
+    <group>
+      {clumps.map(([x, z, scale], index) => (
+        <group key={index} position={[x, 0, z]} scale={scale}>
+          {Array.from({ length: 7 }, (_, blade) => {
+            const angle = (blade / 7) * Math.PI * 2 + index;
+            return (
+              <mesh
+                key={blade}
+                position={[Math.cos(angle) * 0.12, 0.16, Math.sin(angle) * 0.12]}
+                rotation={[Math.cos(angle) * 0.22, angle, Math.sin(angle) * 0.22]}
+              >
+                <coneGeometry args={[0.05, 0.42, 3]} />
+                <meshStandardMaterial
+                  color={blade % 2 === 0 ? "#6c8a52" : "#7d9b62"}
+                  roughness={1}
+                />
+              </mesh>
+            );
+          })}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export function Ground({ areaKey, grassCount = 2400 }: { areaKey: string; grassCount?: number }) {
   const size = AREA_LAYOUT[areaKey]?.ground ?? WORLD_LAYOUT.ground;
   const isHome = areaKey === "home" || areaKey === "garden";
   const grass = useMemo(() => grassTexture(), []);
@@ -157,6 +300,23 @@ export function Ground({ areaKey }: { areaKey: string }) {
 
   return (
     <>
+      {/* 地平線まで地面をつなぐ敷き（地形の縁を見せない） */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.05, 0]} receiveShadow>
+        <planeGeometry args={[400, 400]} />
+        <meshStandardMaterial
+          color={
+            areaKey === "art_town"
+              ? "#cdc0a8"
+              : areaKey === "memory_forest"
+                ? "#577346"
+                : areaKey === "discovery_isle"
+                  ? "#cdbb92"
+                  : "#7c9a61"
+          }
+          roughness={1}
+        />
+      </mesh>
+
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[size, size]} />
         <meshStandardMaterial
@@ -168,9 +328,21 @@ export function Ground({ areaKey }: { areaKey: string }) {
 
       {isHome ? (
         <>
+          <GroundPatches />
           <PathStones />
-          <GrassTufts />
+          <GrassClumps />
+          <GrassField count={grassCount} />
         </>
+      ) : null}
+
+      {areaKey === "memory_forest" ? (
+        <GrassField
+          count={Math.round(grassCount * 0.7)}
+          palette={["#4f6b40", "#5b7a49", "#688750", "#45603a"]}
+          radius={18}
+          centerZ={1}
+          skipHome={false}
+        />
       ) : null}
     </>
   );

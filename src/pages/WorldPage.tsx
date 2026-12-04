@@ -177,10 +177,12 @@ export function WorldPage() {
       ) : null}
 
       {mode === "walk" && !locked && !detailId && !lockFailed ? (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="pointer-events-none rounded-2xl border border-white/15 bg-black/40 px-6 py-5 text-center text-white backdrop-blur select-none">
-            <p className="font-display text-lg">クリックして世界を歩く</p>
-            <p className="mt-2 text-xs text-white/70">WASD 移動 / マウス 視点 / E またはクリックで見る / ESC で解除</p>
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-5">
+          <div className="pointer-events-none select-none rounded-full border border-white/15 bg-black/45 px-5 py-2.5 text-center text-white backdrop-blur">
+            <p className="text-[13px] font-medium">クリックして世界を歩く</p>
+            <p className="mt-0.5 text-[10.5px] text-white/60">
+              WASD 移動 / マウス 視点 / E またはクリックで見る / ESC で解除
+            </p>
           </div>
         </div>
       ) : null}

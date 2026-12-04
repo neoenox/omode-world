@@ -13,6 +13,8 @@ import {
   Sky,
   Tree,
 } from "./decor";
+import { DistantTrees, GardenProps } from "./scenery";
+import type { QualityTier } from "../deviceProfile";
 
 interface WorldSceneProps {
   world: WorldSummary;
@@ -20,6 +22,7 @@ interface WorldSceneProps {
   interactive?: boolean;
   focusedId?: string | null;
   onSelect?: (memoryId: string) => void;
+  tier?: QualityTier;
 }
 
 function WorldObjectView({
@@ -303,19 +306,28 @@ function WorldObjectView({
   }
 }
 
-export function WorldScene({ world, areaKey = "home", focusedId = null, onSelect }: WorldSceneProps) {
+export function WorldScene({
+  world,
+  areaKey = "home",
+  focusedId = null,
+  onSelect,
+  tier = "B",
+}: WorldSceneProps) {
   const isHome = areaKey === "home" || areaKey === "garden";
   const visibleAreas = isHome ? new Set(["home", "garden"]) : new Set([areaKey]);
+  const grassCount = tier === "A" ? 14000 : tier === "B" ? 9000 : 4500;
 
   return (
     <>
       <Sky />
-      <Ground areaKey={areaKey} />
+      <Ground areaKey={areaKey} grassCount={grassCount} />
       {isHome ? (
         <>
+          <DistantTrees count={tier === "C" ? 4 : 8} />
           <House />
           <Tree />
           <Fence />
+          <GardenProps />
         </>
       ) : null}
       {areaKey === "art_town" ? <ArtTown /> : null}
@@ -331,19 +343,20 @@ export function WorldScene({ world, areaKey = "home", focusedId = null, onSelect
         />
       ))}
 
-      <hemisphereLight args={["#eaf4ff", "#6b7b52", 1.15]} />
+      <hemisphereLight args={["#dbeaff", "#7f8f5f", 1.0]} />
       <directionalLight
-        position={[8, 14, 6]}
-        intensity={2.1}
-        color="#fff3dd"
+        position={[12, 15, 7]}
+        intensity={2.4}
+        color="#ffe2b5"
         castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={20}
-        shadow-camera-bottom={-20}
+        shadow-mapSize={[1536, 1536]}
+        shadow-camera-left={-24}
+        shadow-camera-right={24}
+        shadow-camera-top={24}
+        shadow-camera-bottom={-24}
+        shadow-bias={-0.0006}
       />
-      <ambientLight intensity={0.25} />
+      <ambientLight intensity={0.2} />
     </>
   );
 }

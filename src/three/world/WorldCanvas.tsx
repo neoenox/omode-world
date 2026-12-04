@@ -82,13 +82,13 @@ export function WorldCanvas({
       camera={{
         fov: 62,
         near: 0.1,
-        far: 160,
+        far: 400,
         position: mode === "walk" ? [0, 1.65, layout.spawn[1]] : layout.orbit,
       }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
       onCreated={({ scene }) => {
-        scene.background = new THREE.Color("#bcd6e6");
-        scene.fog = new THREE.Fog("#cfe3f0", 34, 78);
+        scene.background = new THREE.Color("#a9cbe6");
+        scene.fog = new THREE.Fog("#f1e3cb", 38, 100);
       }}
     >
       <WorldProbe />
@@ -101,6 +101,7 @@ export function WorldCanvas({
             areaKey={areaKey}
             focusedId={focusedId}
             onSelect={onSelect}
+            tier={tier}
           />
         )}
       </Suspense>
