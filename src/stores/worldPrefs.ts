@@ -7,11 +7,17 @@ interface WorldPrefs {
   sound: boolean;
   footsteps: boolean;
   ambient: boolean;
+  rainIntensity: number;
+  autoTime: boolean;
+  autoWeather: boolean;
   setTime: (value: TimeOfDay) => void;
   setWeather: (value: Weather) => void;
   setSound: (value: boolean) => void;
   setFootsteps: (value: boolean) => void;
   setAmbient: (value: boolean) => void;
+  setRainIntensity: (value: number) => void;
+  setAutoTime: (value: boolean) => void;
+  setAutoWeather: (value: boolean) => void;
 }
 
 const KEY = "omode:prefs";
@@ -22,6 +28,9 @@ interface Prefs {
   sound: boolean;
   footsteps: boolean;
   ambient: boolean;
+  rainIntensity: number;
+  autoTime: boolean;
+  autoWeather: boolean;
 }
 
 function load(): Prefs {
@@ -31,6 +40,9 @@ function load(): Prefs {
     sound: true,
     footsteps: true,
     ambient: true,
+    rainIntensity: 0.6,
+    autoTime: false,
+    autoWeather: false,
   };
   if (typeof window === "undefined") return fallback;
   try {
@@ -47,6 +59,12 @@ function load(): Prefs {
         sound: parsed.sound !== false,
         footsteps: parsed.footsteps !== false,
         ambient: parsed.ambient !== false,
+        rainIntensity:
+          typeof parsed.rainIntensity === "number"
+            ? Math.min(1, Math.max(0.15, parsed.rainIntensity))
+            : 0.6,
+        autoTime: parsed.autoTime === true,
+        autoWeather: parsed.autoWeather === true,
       };
     }
   } catch {
@@ -75,6 +93,9 @@ export const useWorldPrefs = create<WorldPrefs>((set, get) => {
       sound: current.sound,
       footsteps: current.footsteps,
       ambient: current.ambient,
+      rainIntensity: current.rainIntensity,
+      autoTime: current.autoTime,
+      autoWeather: current.autoWeather,
       ...patch,
     });
   };
@@ -85,6 +106,9 @@ export const useWorldPrefs = create<WorldPrefs>((set, get) => {
     sound: initial.sound,
     footsteps: initial.footsteps,
     ambient: initial.ambient,
+    rainIntensity: initial.rainIntensity,
+    autoTime: initial.autoTime,
+    autoWeather: initial.autoWeather,
     setTime: (value) => {
       set({ time: value });
       save({ time: value });
@@ -104,6 +128,19 @@ export const useWorldPrefs = create<WorldPrefs>((set, get) => {
     setAmbient: (value) => {
       set({ ambient: value });
       save({ ambient: value });
+    },
+    setRainIntensity: (value) => {
+      const clamped = Math.min(1, Math.max(0.15, value));
+      set({ rainIntensity: clamped });
+      save({ rainIntensity: clamped });
+    },
+    setAutoTime: (value) => {
+      set({ autoTime: value });
+      save({ autoTime: value });
+    },
+    setAutoWeather: (value) => {
+      set({ autoWeather: value });
+      save({ autoWeather: value });
     },
   };
 });

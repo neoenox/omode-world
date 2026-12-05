@@ -357,6 +357,7 @@ export function PlayerControls({
           z: position.current.z,
           rot: yaw.current,
           side: printSide.current,
+          strength: 1,
         });
       }
     } else {

@@ -27,6 +27,7 @@ interface WorldSceneProps {
   tier?: QualityTier;
   time?: TimeOfDay;
   weather?: Weather;
+  rainIntensity?: number;
 }
 
 function WorldObjectView({
@@ -318,6 +319,7 @@ export function WorldScene({
   tier = "B",
   time = "evening",
   weather = "sunny",
+  rainIntensity = 0.6,
 }: WorldSceneProps) {
   const isHome = areaKey === "home" || areaKey === "garden";
   const visibleAreas = isHome ? new Set(["home", "garden"]) : new Set([areaKey]);
@@ -326,7 +328,12 @@ export function WorldScene({
   return (
     <>
       <Sky time={time} weather={weather} />
-      <Ground areaKey={areaKey} grassCount={grassCount} weather={weather} />
+      <Ground
+        areaKey={areaKey}
+        grassCount={grassCount}
+        weather={weather}
+        rainIntensity={rainIntensity}
+      />
       {isHome ? (
         <>
           <DistantTrees count={tier === "C" ? 4 : 8} />

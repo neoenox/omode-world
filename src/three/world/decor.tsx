@@ -347,7 +347,7 @@ function GrassClumps({ snow = false }: { snow?: boolean }) {
 }
 
 /** 雨粒の跳ね返り。カメラの周りの地面に小さな輪を広げる。 */
-function RainSplashes({ count = 44 }: { count?: number }) {
+function RainSplashes({ count = 44, intensity = 0.6 }: { count?: number; intensity?: number }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const { camera } = useThree();
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -376,7 +376,7 @@ function RainSplashes({ count = 44 }: { count?: number }) {
         particle.duration = 0.35 + Math.random() * 0.35;
       }
       const progress = particle.life;
-      const size = 0.035 + progress * 0.1;
+      const size = (0.035 + progress * 0.1) * (0.6 + intensity * 0.7);
       dummy.position.set(particle.x, 0.032, particle.z);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.scale.set(size, size, 1);
@@ -390,7 +390,12 @@ function RainSplashes({ count = 44 }: { count?: number }) {
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, count]} frustumCulled={false}>
       <ringGeometry args={[0.7, 1, 9]} />
-      <meshBasicMaterial color="#e7f2f8" transparent opacity={0.3} depthWrite={false} />
+      <meshBasicMaterial
+        color="#e7f2f8"
+        transparent
+        opacity={0.16 + intensity * 0.22}
+        depthWrite={false}
+      />
     </instancedMesh>
   );
 }
@@ -463,27 +468,33 @@ export function Footprints({ active }: { active: boolean }) {
     const instance = mesh.current;
     if (!instance) return;
     const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    const light = new THREE.Color("#dfe8ee");
+    const dark = new THREE.Color("#5d6a76");
     prints.forEach((print, index) => {
       dummy.position.set(print.x, 0.028, print.z);
       dummy.rotation.set(-Math.PI / 2, 0, print.rot);
-      dummy.scale.set(0.095, 0.15, 1);
+      const growth = Math.min(print.strength / 3, 1);
+      dummy.scale.set(0.085 + growth * 0.035, 0.13 + growth * 0.05, 1);
       dummy.updateMatrix();
       instance.setMatrixAt(index, dummy.matrix);
+      instance.setColorAt(index, color.copy(light).lerp(dark, Math.min(0.25 + print.strength * 0.25, 1)));
     });
     instance.count = prints.length;
     instance.instanceMatrix.needsUpdate = true;
+    if (instance.instanceColor) instance.instanceColor.needsUpdate = true;
   }, [prints]);
 
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, 90]} frustumCulled={false}>
       <circleGeometry args={[1, 10]} />
-      <meshBasicMaterial color="#6f7b88" transparent opacity={0.45} depthWrite={false} />
+      <meshBasicMaterial color="#ffffff" transparent opacity={0.5} depthWrite={false} />
     </instancedMesh>
   );
 }
 
 /** 雨の日の水たまり。水面のテクスチャをゆっくり流す。 */
-function Puddles() {
+function Puddles({ intensity = 0.6 }: { intensity?: number }) {
   const texture = useMemo(() => waterTexture(), []);
   const ripples = useRef<THREE.Group>(null);
 
@@ -494,10 +505,10 @@ function Puddles() {
     ripples.current?.children.forEach((child, index) => {
       const mesh = child as THREE.Mesh;
       const base = (mesh.userData.base as number) ?? 1;
-      const phase = (clock.elapsedTime * 0.55 + index * 0.37) % 1;
+      const phase = (clock.elapsedTime * (0.3 + intensity * 0.5) + index * 0.37) % 1;
       mesh.scale.setScalar(base * (0.18 + phase * 0.82));
       const material = mesh.material as THREE.MeshBasicMaterial;
-      material.opacity = 0.28 * (1 - phase);
+      material.opacity = (0.12 + intensity * 0.24) * (1 - phase);
     });
   });
 
@@ -565,10 +576,12 @@ export function Ground({
   areaKey,
   grassCount = 2400,
   weather = "sunny",
+  rainIntensity = 0.6,
 }: {
   areaKey: string;
   grassCount?: number;
   weather?: Weather;
+  rainIntensity?: number;
 }) {
   const size = AREA_LAYOUT[areaKey]?.ground ?? WORLD_LAYOUT.ground;
   const isHome = areaKey === "home" || areaKey === "garden";
@@ -661,8 +674,8 @@ export function Ground({
           )}
           {rain ? (
             <>
-              <Puddles />
-              <RainSplashes />
+              <Puddles intensity={rainIntensity} />
+              <RainSplashes intensity={rainIntensity} />
             </>
           ) : null}
           {snow ? <Snowdrifts /> : null}

@@ -6,6 +6,7 @@ export interface AmbientAudio {
   setEnabled(value: boolean): void;
   setScene(areaKey: string, time: TimeOfDay): void;
   setWeather(weather: Weather): void;
+  setRainIntensity(value: number): void;
   dispose(): void;
 }
 
@@ -21,6 +22,7 @@ export function createAmbient(): AmbientAudio {
   let enabled = true;
   let scene = { areaKey: "home", time: "evening" as TimeOfDay };
   let weather: Weather = "sunny";
+  let rainIntensity = 0.6;
 
   function buildNoise(ctx: AudioContext) {
     const length = Math.floor(ctx.sampleRate * 3);
@@ -105,7 +107,11 @@ export function createAmbient(): AmbientAudio {
     const target = scene.areaKey === "discovery_isle" ? 0.05 : scene.areaKey === "memory_forest" ? 0.012 : 0;
     waterGain.gain.setTargetAtTime(target, context.currentTime, fade);
     if (rainGain) {
-      rainGain.gain.setTargetAtTime(weather === "rain" ? 0.075 : 0, context.currentTime, fade);
+      rainGain.gain.setTargetAtTime(
+        weather === "rain" ? 0.02 + rainIntensity * 0.09 : 0,
+        context.currentTime,
+        fade,
+      );
     }
   }
 
@@ -184,6 +190,10 @@ export function createAmbient(): AmbientAudio {
       weather = value;
       applyScene();
     },
+    setRainIntensity(value: number) {
+      rainIntensity = value;
+      applyScene(0.5);
+    },
     dispose() {
       if (birdTimer !== null) window.clearInterval(birdTimer);
       birdTimer = null;
@@ -203,11 +213,13 @@ export function useWorldAmbient({
   areaKey,
   time,
   weather,
+  rainIntensity,
 }: {
   enabled: boolean;
   areaKey: string;
   time: TimeOfDay;
   weather: Weather;
+  rainIntensity: number;
 }) {
   const audio = useMemo(() => createAmbient(), []);
 
@@ -222,6 +234,10 @@ export function useWorldAmbient({
   useEffect(() => {
     audio.setWeather(weather);
   }, [audio, weather]);
+
+  useEffect(() => {
+    audio.setRainIntensity(rainIntensity);
+  }, [audio, rainIntensity]);
 
   useEffect(() => {
     const start = () => audio.ensure();

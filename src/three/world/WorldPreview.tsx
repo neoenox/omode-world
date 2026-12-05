@@ -24,11 +24,13 @@ export function WorldPreview({
   tier = "B",
   time = "evening",
   weather = "sunny",
+  rainIntensity = 0.6,
 }: {
   world: WorldSummary;
   tier?: QualityTier;
   time?: TimeOfDay;
   weather?: Weather;
+  rainIntensity?: number;
 }) {
   useMemo(() => {
     setTextureQuality(tier === "C" ? 128 : tier === "B" ? 192 : 256);
@@ -48,7 +50,13 @@ export function WorldPreview({
     >
       <PreviewInvalidator />
       <Suspense fallback={null}>
-        <WorldScene world={world} tier={tier} time={time} weather={weather} />
+        <WorldScene
+      world={world}
+      tier={tier}
+      time={time}
+      weather={weather}
+      rainIntensity={rainIntensity}
+    />
       </Suspense>
     </Canvas>
   );
