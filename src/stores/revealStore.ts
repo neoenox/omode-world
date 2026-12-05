@@ -18,3 +18,8 @@ export const useRevealStore = create<RevealState>((set) => ({
     set((state) => (state.growStart === null ? { growStart: elapsed } : state)),
   clear: () => set({ spawnId: null, growStart: null }),
 }));
+
+// 開発時の検証用（本番ビルドには含まれない）
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  (window as unknown as Record<string, unknown>).__revealDebug = useRevealStore;
+}

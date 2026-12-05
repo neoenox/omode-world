@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { revealEndPosition, type RevealTarget } from "./reveal";
 import { useRevealStore } from "@/stores/revealStore";
 import { blocked } from "../controls/PlayerControls";
+import { writePlayerHandoff } from "../controls/revealHandoff";
 import type { WallBox } from "../museumLayout";
 
 const CAMERA_SECONDS = 2.4;
@@ -78,6 +79,13 @@ export function RevealSequence({
     }
     camera.position.copy(endPos.current);
     camera.lookAt(lookAt.current);
+    // 歩行モードへの引き継ぎ。カメラの向きと同じ yaw/pitch を計算する
+    const dx = lookAt.current.x - endPos.current.x;
+    const dy = lookAt.current.y - endPos.current.y;
+    const dz = lookAt.current.z - endPos.current.z;
+    const yaw = Math.atan2(-dx, -dz);
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    writePlayerHandoff(endPos.current.x, endPos.current.z, yaw, pitch);
     store.clear();
   };
 

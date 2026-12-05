@@ -5,6 +5,7 @@ import type { WallBox } from "../museumLayout";
 import { useExplorationStore } from "@/stores/explorationStore";
 import { createFootsteps } from "./footsteps";
 import { useFootprints } from "@/stores/footprintStore";
+import { playerHandoff } from "./revealHandoff";
 
 const EYE_HEIGHT = 1.65;
 const PLAYER_RADIUS = 0.34;
@@ -149,6 +150,7 @@ export function PlayerControls({
       keys: () => [...keys.current],
       frames: () => frameCount.current,
       locked: () => document.pointerLockElement === gl.domElement,
+      cameraPos: () => camera.position.toArray(),
       teleport: (x: number, z: number) => {
         position.current.set(x, EYE_HEIGHT, z);
         velocity.current.set(0, 0, 0);
@@ -169,14 +171,6 @@ export function PlayerControls({
     camera.rotation.set(0, 0, 0);
   }, [camera]);
 
-  // 演出から操作が戻ったとき、カメラのいる場所・向きを引き継ぐ
-  useEffect(() => {
-    if (disabled) return;
-    position.current.set(camera.position.x, EYE_HEIGHT, camera.position.z);
-    velocity.current.set(0, 0, 0);
-    yaw.current = camera.rotation.y;
-    pitch.current = camera.rotation.x;
-  }, [disabled, camera]);
 
   useEffect(() => {
     if (fallback) setLocked(true);
@@ -288,6 +282,19 @@ export function PlayerControls({
 
   useFrame((_, delta) => {
     frameCount.current += 1;
+
+    // 出現演出の終点を引き継ぐ。React のエフェクトではなくフレームで消費するので
+    // 演出のカメラ操作と競合しない。古いもの（モード切替等で残留）は捨てる
+    if (playerHandoff.pending) {
+      playerHandoff.pending = false;
+      if (performance.now() - playerHandoff.at < 2000) {
+        position.current.set(playerHandoff.x, EYE_HEIGHT, playerHandoff.z);
+        velocity.current.set(0, 0, 0);
+        yaw.current = playerHandoff.yaw;
+        pitch.current = playerHandoff.pitch;
+      }
+    }
+
     if (disabled) return;
     const dt = Math.min(delta, 0.05);
     // 詳細を開いている間は操作を止める（背面で動き続けないように）
