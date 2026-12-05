@@ -53,7 +53,11 @@ export function WorldPreview({
   const [animating, setAnimating] = useState(growingObjectId !== null);
 
   useEffect(() => {
-    if (!growingObjectId) return;
+    if (!growingObjectId) {
+      // 通知を閉じるなどで対象が消えたら通常描画（demand）に戻す
+      setAnimating(false);
+      return;
+    }
     setAnimating(true);
     const store = useRevealStore.getState();
     store.begin(growingObjectId);

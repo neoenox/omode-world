@@ -109,6 +109,9 @@ export function PlayerControls({
   const setLocked = useExplorationStore((state) => state.setLocked);
   const detailId = useExplorationStore((state) => state.detailId);
 
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+
   const yaw = useRef(0);
   const pitch = useRef(0);
   const keys = useRef(new Set<string>());
@@ -205,6 +208,8 @@ export function PlayerControls({
       pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.0022, -1.15, 1.15);
     };
     const onClick = () => {
+      // 演出中のクリックはスキップ専用。ポインタロックや「見る」を起動しない
+      if (disabledRef.current) return;
       if (sound) footsteps.ensure();
       if (fallback) {
         // ドラッグしていないクリックだけを「見る」とみなす
