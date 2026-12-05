@@ -29,6 +29,11 @@ export function RevealSequence({ target }: { target: RevealTarget }) {
   );
   const lookAt = useRef(new THREE.Vector3(target.x, target.targetY, target.z));
   const finishRef = useRef<() => void>(() => {});
+  const scratch = useRef({
+    matrix: new THREE.Matrix4(),
+    quat: new THREE.Quaternion(),
+    up: new THREE.Vector3(0, 1, 0),
+  });
 
   useEffect(() => {
     const skip = () => {
@@ -81,10 +86,10 @@ export function RevealSequence({ target }: { target: RevealTarget }) {
     // 少しだけ弧を描く
     camera.position.y += Math.sin(p * Math.PI) * 0.5;
 
-    const marker = new THREE.Object3D();
-    marker.position.copy(camera.position);
-    marker.lookAt(lookAt.current);
-    camera.quaternion.slerpQuaternions(fromQuat.current, marker.quaternion, p);
+    // カメラは -Z が前なので、Object3D.lookAt ではなく Matrix4.lookAt(eye, target, up) を使う
+    scratch.current.matrix.lookAt(camera.position, lookAt.current, scratch.current.up);
+    scratch.current.quat.setFromRotationMatrix(scratch.current.matrix);
+    camera.quaternion.slerpQuaternions(fromQuat.current, scratch.current.quat, p);
   });
 
   return null;
