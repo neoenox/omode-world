@@ -15,7 +15,7 @@ const MAX_PHOTOS = 3;
 interface CreateResponse {
   exhibit: ExhibitSummary;
   newlyUnlocked: string[];
-  worldChanges: Array<{ objectType: string; areaKey: string }>;
+  worldChanges: Array<{ objectId: string; objectType: string; areaKey: string }>;
 }
 
 export function ExhibitNewPage() {

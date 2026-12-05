@@ -5,6 +5,7 @@ import type { WallBox } from "../museumLayout";
 import { useExplorationStore } from "@/stores/explorationStore";
 import { createFootsteps } from "./footsteps";
 import { useFootprints } from "@/stores/footprintStore";
+import { playerHandoff } from "./revealHandoff";
 
 const EYE_HEIGHT = 1.65;
 const PLAYER_RADIUS = 0.34;
@@ -24,6 +25,8 @@ interface PlayerControlsProps {
   interactables: Interactable[];
   /** 開始位置 (x, z)。既定はミュージアムのエントランス */
   spawn?: [number, number];
+  /** true の間は移動・視点を停止し、カメラを外部（演出）に委ねる */
+  disabled?: boolean;
   /** ポインタロックが使えない環境向けのドラッグ視点 */
   fallback?: boolean;
   onLockFailed?: () => void;
@@ -33,7 +36,7 @@ interface PlayerControlsProps {
   snow?: boolean;
 }
 
-function blocked(x: number, z: number, colliders: WallBox[]): boolean {
+export function blocked(x: number, z: number, colliders: WallBox[]): boolean {
   for (const box of colliders) {
     const halfW = box.width / 2 + PLAYER_RADIUS;
     const halfD = box.depth / 2 + PLAYER_RADIUS;
@@ -95,6 +98,7 @@ export function PlayerControls({
   colliders,
   interactables,
   spawn = [0, 2.6],
+  disabled = false,
   fallback = false,
   onLockFailed,
   sound = true,
@@ -105,6 +109,9 @@ export function PlayerControls({
   const openDetail = useExplorationStore((state) => state.openDetail);
   const setLocked = useExplorationStore((state) => state.setLocked);
   const detailId = useExplorationStore((state) => state.detailId);
+
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
 
   const yaw = useRef(0);
   const pitch = useRef(0);
@@ -143,6 +150,7 @@ export function PlayerControls({
       keys: () => [...keys.current],
       frames: () => frameCount.current,
       locked: () => document.pointerLockElement === gl.domElement,
+      cameraPos: () => camera.position.toArray(),
       teleport: (x: number, z: number) => {
         position.current.set(x, EYE_HEIGHT, z);
         velocity.current.set(0, 0, 0);
@@ -162,6 +170,7 @@ export function PlayerControls({
     camera.position.copy(position.current);
     camera.rotation.set(0, 0, 0);
   }, [camera]);
+
 
   useEffect(() => {
     if (fallback) setLocked(true);
@@ -193,6 +202,8 @@ export function PlayerControls({
       pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.0022, -1.15, 1.15);
     };
     const onClick = () => {
+      // 演出中のクリックはスキップ専用。ポインタロックや「見る」を起動しない
+      if (disabledRef.current) return;
       if (sound) footsteps.ensure();
       if (fallback) {
         // ドラッグしていないクリックだけを「見る」とみなす
@@ -271,6 +282,20 @@ export function PlayerControls({
 
   useFrame((_, delta) => {
     frameCount.current += 1;
+
+    // 出現演出の終点を引き継ぐ。React のエフェクトではなくフレームで消費するので
+    // 演出のカメラ操作と競合しない。古いもの（モード切替等で残留）は捨てる
+    if (playerHandoff.pending) {
+      playerHandoff.pending = false;
+      if (performance.now() - playerHandoff.at < 2000) {
+        position.current.set(playerHandoff.x, EYE_HEIGHT, playerHandoff.z);
+        velocity.current.set(0, 0, 0);
+        yaw.current = playerHandoff.yaw;
+        pitch.current = playerHandoff.pitch;
+      }
+    }
+
+    if (disabled) return;
     const dt = Math.min(delta, 0.05);
     // 詳細を開いている間は操作を止める（背面で動き続けないように）
     if (detailId) {

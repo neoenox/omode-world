@@ -40,7 +40,7 @@ async function assertMediaAttachable(env: Env, museumId: string, mediaIds: strin
 export interface CreateExhibitResult {
   id: string;
   newlyUnlocked: string[];
-  worldChanges: Array<{ objectType: string; areaKey: string }>;
+  worldChanges: Array<{ objectId: string; objectType: string; areaKey: string }>;
 }
 
 export async function createExhibit(
@@ -134,7 +134,7 @@ export async function createExhibit(
   const created = await syncWorldObjects(env, world.id, museumId, input.id);
   const worldChanges = created
     .filter((object) => object.memoryId === input.id)
-    .map((object) => ({ objectType: object.objectType, areaKey: object.areaKey }));
+    .map((object) => ({ objectId: object.id, objectType: object.objectType, areaKey: object.areaKey }));
 
   return {
     id: input.id,
