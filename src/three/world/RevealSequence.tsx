@@ -3,6 +3,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { revealEndPosition, type RevealTarget } from "./reveal";
 import { useRevealStore } from "@/stores/revealStore";
+import { blocked } from "../controls/PlayerControls";
+import type { WallBox } from "../museumLayout";
 
 const CAMERA_SECONDS = 2.4;
 const GROW_AT = 1.0;
@@ -17,16 +19,35 @@ function smootherstep(t: number): number {
  * 再生中は PlayerControls / OrbitControls を止め、終わると操作を返す。
  * クリックでスキップできる。
  */
-export function RevealSequence({ target }: { target: RevealTarget }) {
+export function RevealSequence({
+  target,
+  colliders = [],
+}: {
+  target: RevealTarget;
+  colliders?: WallBox[];
+}) {
   const { camera, gl, clock } = useThree();
   const cancelled = useRef(false);
   const startedAt = useRef<number | null>(null);
   const growStarted = useRef(false);
   const fromPos = useRef(new THREE.Vector3());
   const fromQuat = useRef(new THREE.Quaternion());
-  const endPos = useRef(
-    new THREE.Vector3(...revealEndPosition(target)),
-  );
+  const endPos = useRef(new THREE.Vector3());
+
+  // 終点が衝突範囲（柵など）に入るときは距離を縮める。
+  // 入ったままだと演出後に移動が毎フレーム拒否されて動けなくなる。
+  if (endPos.current.lengthSq() === 0) {
+    for (const scale of [1, 0.75, 0.55, 0.4]) {
+      const [x, y, z] = revealEndPosition({ ...target, distance: target.distance * scale });
+      if (!blocked(x, z, colliders)) {
+        endPos.current.set(x, y, z);
+        break;
+      }
+    }
+    if (endPos.current.lengthSq() === 0) {
+      endPos.current.set(...revealEndPosition(target));
+    }
+  }
   const lookAt = useRef(new THREE.Vector3(target.x, target.targetY, target.z));
   const finishRef = useRef<() => void>(() => {});
   const scratch = useRef({

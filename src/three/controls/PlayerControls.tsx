@@ -35,7 +35,7 @@ interface PlayerControlsProps {
   snow?: boolean;
 }
 
-function blocked(x: number, z: number, colliders: WallBox[]): boolean {
+export function blocked(x: number, z: number, colliders: WallBox[]): boolean {
   for (const box of colliders) {
     const halfW = box.width / 2 + PLAYER_RADIUS;
     const halfD = box.depth / 2 + PLAYER_RADIUS;
