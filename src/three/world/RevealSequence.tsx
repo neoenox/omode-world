@@ -1,0 +1,91 @@
+import { useEffect, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { revealEndPosition, type RevealTarget } from "./reveal";
+import { useRevealStore } from "@/stores/revealStore";
+
+const CAMERA_SECONDS = 2.4;
+const GROW_AT = 1.0;
+const HOLD_SECONDS = 1.9;
+
+function smootherstep(t: number): number {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+/**
+ * 新しく生えた物体へのカメラ誘導。
+ * 再生中は PlayerControls / OrbitControls を止め、終わると操作を返す。
+ * クリックでスキップできる。
+ */
+export function RevealSequence({ target }: { target: RevealTarget }) {
+  const { camera, gl, clock } = useThree();
+  const cancelled = useRef(false);
+  const startedAt = useRef<number | null>(null);
+  const growStarted = useRef(false);
+  const fromPos = useRef(new THREE.Vector3());
+  const fromQuat = useRef(new THREE.Quaternion());
+  const endPos = useRef(
+    new THREE.Vector3(...revealEndPosition(target)),
+  );
+  const lookAt = useRef(new THREE.Vector3(target.x, target.targetY, target.z));
+  const finishRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const skip = () => {
+      cancelled.current = true;
+    };
+    gl.domElement.addEventListener("pointerdown", skip);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code === "Escape" || event.code === "Space") cancelled.current = true;
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      gl.domElement.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [gl]);
+
+  finishRef.current = () => {
+    const store = useRevealStore.getState();
+    if (!growStarted.current) {
+      store.startGrow(clock.elapsedTime);
+    }
+    camera.position.copy(endPos.current);
+    camera.lookAt(lookAt.current);
+    store.clear();
+  };
+
+  useFrame(() => {
+    if (useRevealStore.getState().spawnId !== target.objectId) return;
+    if (startedAt.current === null) {
+      startedAt.current = clock.elapsedTime;
+      fromPos.current.copy(camera.position);
+      fromQuat.current.copy(camera.quaternion);
+    }
+
+    const t = clock.elapsedTime - startedAt.current;
+
+    if (!growStarted.current && t >= GROW_AT) {
+      growStarted.current = true;
+      useRevealStore.getState().startGrow(clock.elapsedTime);
+    }
+
+    const total = CAMERA_SECONDS + HOLD_SECONDS;
+    if (cancelled.current || t >= total) {
+      finishRef.current();
+      return;
+    }
+
+    const p = smootherstep(Math.min(t / CAMERA_SECONDS, 1));
+    camera.position.lerpVectors(fromPos.current, endPos.current, p);
+    // 少しだけ弧を描く
+    camera.position.y += Math.sin(p * Math.PI) * 0.5;
+
+    const marker = new THREE.Object3D();
+    marker.position.copy(camera.position);
+    marker.lookAt(lookAt.current);
+    camera.quaternion.slerpQuaternions(fromQuat.current, marker.quaternion, p);
+  });
+
+  return null;
+}

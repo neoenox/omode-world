@@ -94,6 +94,7 @@ interface MemoryRow {
 }
 
 export interface CreatedWorldObject {
+  id: string;
   memoryId: string;
   objectType: string;
   areaKey: string;
@@ -208,7 +209,7 @@ export async function syncWorldObjects(
       ]);
 
       have.add(key);
-      created.push({ memoryId: memory.id, objectType: rule.objectType, areaKey: rule.areaKey });
+      created.push({ id: objectId, memoryId: memory.id, objectType: rule.objectType, areaKey: rule.areaKey });
     }
   }
 

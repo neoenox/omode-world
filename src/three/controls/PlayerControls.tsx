@@ -24,6 +24,8 @@ interface PlayerControlsProps {
   interactables: Interactable[];
   /** 開始位置 (x, z)。既定はミュージアムのエントランス */
   spawn?: [number, number];
+  /** true の間は移動・視点を停止し、カメラを外部（演出）に委ねる */
+  disabled?: boolean;
   /** ポインタロックが使えない環境向けのドラッグ視点 */
   fallback?: boolean;
   onLockFailed?: () => void;
@@ -95,6 +97,7 @@ export function PlayerControls({
   colliders,
   interactables,
   spawn = [0, 2.6],
+  disabled = false,
   fallback = false,
   onLockFailed,
   sound = true,
@@ -162,6 +165,15 @@ export function PlayerControls({
     camera.position.copy(position.current);
     camera.rotation.set(0, 0, 0);
   }, [camera]);
+
+  // 演出から操作が戻ったとき、カメラのいる場所・向きを引き継ぐ
+  useEffect(() => {
+    if (disabled) return;
+    position.current.set(camera.position.x, EYE_HEIGHT, camera.position.z);
+    velocity.current.set(0, 0, 0);
+    yaw.current = camera.rotation.y;
+    pitch.current = camera.rotation.x;
+  }, [disabled, camera]);
 
   useEffect(() => {
     if (fallback) setLocked(true);
@@ -271,6 +283,7 @@ export function PlayerControls({
 
   useFrame((_, delta) => {
     frameCount.current += 1;
+    if (disabled) return;
     const dt = Math.min(delta, 0.05);
     // 詳細を開いている間は操作を止める（背面で動き続けないように）
     if (detailId) {

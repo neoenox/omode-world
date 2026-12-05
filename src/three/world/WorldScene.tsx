@@ -1,4 +1,5 @@
 import { Suspense, useMemo } from "react";
+import * as THREE from "three";
 import type { WorldObject, WorldSummary } from "@shared/types/world";
 import { signTexture, woodTexture } from "./textures";
 import { LabelArtwork, ImageArtwork } from "../exhibits/ExhibitFrame";
@@ -17,6 +18,8 @@ import {
 import { DistantTrees, GardenProps, Precipitation } from "./scenery";
 import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
 import type { QualityTier } from "../deviceProfile";
+import { GrowWrap } from "./GrowWrap";
+import { useRevealStore } from "@/stores/revealStore";
 
 interface WorldSceneProps {
   world: WorldSummary;
@@ -30,18 +33,20 @@ interface WorldSceneProps {
   rainIntensity?: number;
 }
 
-function WorldObjectView({
+function renderObjectContent({
   object,
   focused,
   onSelect,
+  wood,
+  sign,
 }: {
   object: WorldObject;
   focused: boolean;
   onSelect?: (memoryId: string) => void;
+  wood: THREE.Texture;
+  sign: THREE.Texture;
 }) {
-  const wood = useMemo(() => woodTexture(), []);
   const memory = object.memory;
-  const sign = useMemo(() => signTexture(memory?.title ?? "記録"), [memory?.title]);
   const handle =
     onSelect && memory
       ? (event: { stopPropagation: () => void }) => {
@@ -309,6 +314,49 @@ function WorldObjectView({
     default:
       return null;
   }
+}
+
+const GROW_CENTER_Y: Record<string, number> = {
+  framed_art: 0,
+  craft_stand: 1.0,
+  plant: 0.55,
+  flower: 0.35,
+  photo_ornament: 0.2,
+  signpost: 1.0,
+};
+
+function WorldObjectView({
+  object,
+  focused,
+  onSelect,
+}: {
+  object: WorldObject;
+  focused: boolean;
+  onSelect?: (memoryId: string) => void;
+}) {
+  const wood = useMemo(() => woodTexture(), []);
+  const memory = object.memory;
+  const sign = useMemo(() => signTexture(memory?.title ?? "記録"), [memory?.title]);
+  const spawnActive = useRevealStore((state) => state.spawnId === object.id);
+  const growStart = useRevealStore((state) =>
+    state.spawnId === object.id ? state.growStart : null,
+  );
+
+  const content = renderObjectContent({ object, focused, onSelect, wood, sign });
+  if (!spawnActive) return content;
+  // 出現演出の対象は、カメラが着いて成長が始まるまで隠す
+  if (growStart === null) return null;
+
+  return (
+    <group position={[object.x, object.y, object.z]}>
+      <GrowWrap
+        startAt={growStart}
+        centerY={GROW_CENTER_Y[object.objectType] ?? 0.7}
+      >
+        <group position={[-object.x, -object.y, -object.z]}>{content}</group>
+      </GrowWrap>
+    </group>
+  );
 }
 
 export function WorldScene({

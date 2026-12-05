@@ -1,14 +1,18 @@
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import type { WorldSummary } from "@shared/types/world";
 import { WorldScene } from "./WorldScene";
 import { InteriorScene } from "./InteriorScene";
+import { RevealSequence } from "./RevealSequence";
+import { buildRevealTarget, type RevealTarget } from "./reveal";
 import { AREA_LAYOUT, buildAreaColliders } from "./worldLayout";
 import { setTextureQuality } from "./textures";
 import type { QualityTier } from "../deviceProfile";
 import { PlayerControls, type Interactable } from "../controls/PlayerControls";
+import { useRevealStore } from "@/stores/revealStore";
 import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "./timeOfDay";
 
 export type WorldMode = "walk" | "orbit";
@@ -28,6 +32,8 @@ interface WorldCanvasProps {
   time?: TimeOfDay;
   weather?: Weather;
   rainIntensity?: number;
+  /** 登録直後の出現演出を再生する物体の id */
+  revealObjectId?: string | null;
 }
 
 /** 時間帯に応じて背景・霧・露出を切り替える。 */
@@ -96,6 +102,7 @@ export function WorldCanvas({
   onSelect,
   shadows = false,
   maxDpr = 1.5,
+  revealObjectId = null,
 }: WorldCanvasProps) {
   useMemo(() => {
     setTextureQuality(tier === "C" ? 128 : tier === "B" ? 192 : 256);
@@ -103,6 +110,24 @@ export function WorldCanvas({
 
   const layout = AREA_LAYOUT[areaKey] ?? AREA_LAYOUT.home;
   const colliders = useMemo(() => buildAreaColliders(areaKey), [areaKey]);
+  const orbitRef = useRef<OrbitControlsImpl | null>(null);
+
+  // 出現演出: 対象の物体が今のエリアにあればカメラ誘導を行う
+  const reveal: RevealTarget | null = useMemo(() => {
+    if (!revealObjectId || areaKey === "home_interior") return null;
+    const object = world.objects.find((entry) => entry.id === revealObjectId);
+    if (!object) return null;
+    const homeAreas = areaKey === "home" || areaKey === "garden";
+    const visible = homeAreas
+      ? object.areaKey === "home" || object.areaKey === "garden"
+      : object.areaKey === areaKey;
+    return visible ? buildRevealTarget(object) : null;
+  }, [revealObjectId, areaKey, world.objects]);
+
+  const revealing = useRevealStore(
+    (state) => reveal !== null && state.spawnId === reveal?.objectId,
+  );
+
 
   const interactables = useMemo<Interactable[]>(
     () =>
@@ -163,19 +188,23 @@ export function WorldCanvas({
         )}
       </Suspense>
 
+      {reveal ? <RevealSequence target={reveal} /> : null}
+
       {mode === "walk" ? (
         <PlayerControls
           colliders={colliders}
           interactables={interactables}
           spawn={layout.spawn}
+          disabled={revealing}
           fallback={fallback}
           onLockFailed={onLockFailed}
           sound={sound}
           snow={weather === "snow"}
         />
-      ) : (
+      ) : revealing ? null : (
         <OrbitControls
-          target={[0, 1.6, 0]}
+          ref={orbitRef}
+          target={reveal ? [reveal.x, reveal.targetY, reveal.z] : [0, 1.6, 0]}
           enablePan={false}
           enableDamping
           dampingFactor={0.08}

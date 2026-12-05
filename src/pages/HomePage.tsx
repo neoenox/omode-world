@@ -17,7 +17,10 @@ export function HomePage() {
   const location = useLocation();
   const profile = useDeviceProfile();
   const state = location.state as
-    | { unlocked?: string[]; worldChanges?: Array<{ objectType: string }> }
+    | {
+        unlocked?: string[];
+        worldChanges?: Array<{ objectId?: string; objectType: string; areaKey?: string }>;
+      }
     | null;
   const unlocked = (state?.unlocked ?? []).filter(Boolean);
   const worldChanges = state?.worldChanges ?? [];
@@ -84,6 +87,17 @@ export function HomePage() {
                 </span>
                 が増えました。
               </p>
+              {(() => {
+                const first = worldChanges.find((change) => change.objectId);
+                if (!first?.objectId) return null;
+                const params = new URLSearchParams({ spawn: first.objectId });
+                if (first.areaKey) params.set("area", first.areaKey);
+                return (
+                  <Link to={`/world?${params.toString()}`} className={`${buttonClass("primary")} mt-3`}>
+                    世界で見る
+                  </Link>
+                );
+              })()}
             </div>
           </div>
           <button
@@ -108,6 +122,9 @@ export function HomePage() {
           time={time}
           weather={weather}
           rainIntensity={rainIntensity}
+          growingObjectId={
+            changesDismissed ? null : (worldChanges.find((change) => change.objectId)?.objectId ?? null)
+          }
         />
             </Suspense>
           </div>

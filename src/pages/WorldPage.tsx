@@ -11,6 +11,8 @@ import type { WorldMode } from "@/three/world/WorldCanvas";
 import { useWorldAmbient } from "@/three/controls/ambient";
 import { useWorldPrefs } from "@/stores/worldPrefs";
 import { TIME_PRESETS, WEATHER_PRESETS, type TimeOfDay, type Weather } from "@/three/world/timeOfDay";
+import { useRevealStore } from "@/stores/revealStore";
+import { OBJECT_LABELS, type ObjectType } from "@shared/domain/world";
 
 const WorldCanvas = lazy(() =>
   import("@/three/world/WorldCanvas").then((module) => ({ default: module.WorldCanvas })),
@@ -62,6 +64,36 @@ export function WorldPage() {
   const autoTime = useWorldPrefs((state) => state.autoTime);
   const autoWeather = useWorldPrefs((state) => state.autoWeather);
 
+  // 記録登録直後の出現演出: ?spawn=<objectId> で物体を指定する
+  const spawnId = searchParams.get("spawn");
+  const revealActive = useRevealStore((state) => state.spawnId !== null);
+
+  useEffect(() => {
+    if (!spawnId) return;
+    useRevealStore.getState().begin(spawnId);
+  }, [spawnId]);
+
+  // 対象が見つからない、または今のエリアに無いときは演出を行わない
+  useEffect(() => {
+    if (!spawnId || !worldQuery.data) return;
+    const object = worldQuery.data.objects.find((entry) => entry.id === spawnId);
+    const homeAreas = areaKey === "home" || areaKey === "garden";
+    const visible = object
+      ? homeAreas
+        ? object.areaKey === "home" || object.areaKey === "garden"
+        : object.areaKey === areaKey
+      : false;
+    if (!visible) useRevealStore.getState().clear();
+  }, [spawnId, worldQuery.data, areaKey]);
+
+  // エリア移動やページ遷移で演出を中断したら状態を片付ける
+  useEffect(() => {
+    return () => {
+      const store = useRevealStore.getState();
+      if (store.spawnId === spawnId) store.clear();
+    };
+  }, [spawnId, areaKey]);
+
   useWorldAmbient({ enabled: sound && ambient, areaKey, time, weather, rainIntensity });
   const mode: WorldMode = profile.isTouch
     ? "orbit"
@@ -111,6 +143,7 @@ export function WorldPage() {
               onSelect={mode === "orbit" ? openDetail : undefined}
               shadows={profile.shadows}
               maxDpr={profile.maxDpr}
+              revealObjectId={spawnId}
             />
           </Suspense>
         )}
@@ -258,7 +291,22 @@ export function WorldPage() {
         </div>
       ) : null}
 
-      {mode === "walk" && lockFailed && !detailId ? (
+      {revealActive ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-5">
+          <div className="rounded-full border border-lamp/25 bg-black/50 px-6 py-2.5 text-center text-sm text-lamp backdrop-blur">
+            {(() => {
+              const spawnObject = worldQuery.data?.objects.find((object) => object.id === spawnId);
+              const label = spawnObject
+                ? (OBJECT_LABELS[spawnObject.objectType as ObjectType] ?? "もの")
+                : "もの";
+              return `${label}が生えました`;
+            })()}
+            <span className="ml-3 text-[11px] text-white/50">クリックでスキップ</span>
+          </div>
+        </div>
+      ) : null}
+
+      {mode === "walk" && lockFailed && !detailId && !revealActive ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">
           <div className="rounded-full bg-black/45 px-5 py-2 text-xs text-white/85 backdrop-blur">
             ドラッグで視点 / WASD 移動 / Shift 走る / 中央の展示物をクリックで見る
@@ -278,7 +326,7 @@ export function WorldPage() {
         </div>
       ) : null}
 
-      {mode === "walk" && !locked && !detailId && !lockFailed ? (
+      {mode === "walk" && !locked && !detailId && !lockFailed && !revealActive ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-5">
           <div className="pointer-events-none select-none rounded-full border border-white/15 bg-black/45 px-5 py-2.5 text-center text-white backdrop-blur">
             <p className="text-[13px] font-medium">クリックして世界を歩く</p>
