@@ -23,9 +23,12 @@ function smootherstep(t: number): number {
 export function RevealSequence({
   target,
   colliders = [],
+  handoffPlayer = true,
 }: {
   target: RevealTarget;
   colliders?: WallBox[];
+  /** 歩行モードでは終点を歩行開始位置として引き継ぐ */
+  handoffPlayer?: boolean;
 }) {
   const { camera, gl, clock } = useThree();
   const cancelled = useRef(false);
@@ -83,9 +86,11 @@ export function RevealSequence({
     const dx = lookAt.current.x - endPos.current.x;
     const dy = lookAt.current.y - endPos.current.y;
     const dz = lookAt.current.z - endPos.current.z;
-    const yaw = Math.atan2(-dx, -dz);
-    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
-    writePlayerHandoff(endPos.current.x, endPos.current.z, yaw, pitch);
+    if (handoffPlayer) {
+      const yaw = Math.atan2(-dx, -dz);
+      const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      writePlayerHandoff(endPos.current.x, endPos.current.z, yaw, pitch);
+    }
     store.clear();
   };
 

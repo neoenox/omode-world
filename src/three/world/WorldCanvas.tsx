@@ -188,7 +188,9 @@ export function WorldCanvas({
         )}
       </Suspense>
 
-      {reveal ? <RevealSequence target={reveal} colliders={colliders} /> : null}
+      {reveal ? (
+        <RevealSequence target={reveal} colliders={colliders} handoffPlayer={mode === "walk"} />
+      ) : null}
 
       {mode === "walk" ? (
         <PlayerControls
