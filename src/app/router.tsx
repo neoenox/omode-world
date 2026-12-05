@@ -1,6 +1,7 @@
 import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { BottomNav, shouldHideNav } from "@/components/common/BottomNav";
 import { AppShell } from "@/components/layout/AppShell";
+import { useWorldAutomation } from "@/hooks/useWorldAutomation";
 import { RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/pages/LoginPage";
 import { HomePage } from "@/pages/HomePage";
@@ -25,6 +26,7 @@ import { RoomsPage } from "@/pages/RoomsPage";
 import { buttonClass, Card } from "@/components/common/ui";
 
 function RootLayout() {
+  useWorldAutomation();
   const location = useLocation();
   const hideNav = shouldHideNav(location.pathname);
   const immersive =

@@ -27,6 +27,7 @@ interface WorldCanvasProps {
   sound?: boolean;
   time?: TimeOfDay;
   weather?: Weather;
+  rainIntensity?: number;
 }
 
 /** 時間帯に応じて背景・霧・露出を切り替える。 */
@@ -90,6 +91,7 @@ export function WorldCanvas({
   sound = true,
   time = "evening",
   weather = "sunny",
+  rainIntensity = 0.6,
   focusedId,
   onSelect,
   shadows = false,
@@ -156,6 +158,7 @@ export function WorldCanvas({
             tier={tier}
             time={time}
             weather={weather}
+            rainIntensity={rainIntensity}
           />
         )}
       </Suspense>

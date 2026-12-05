@@ -45,6 +45,12 @@ export function SettingsPage() {
   const setFootsteps = useWorldPrefs((state) => state.setFootsteps);
   const ambient = useWorldPrefs((state) => state.ambient);
   const setAmbient = useWorldPrefs((state) => state.setAmbient);
+  const rainIntensity = useWorldPrefs((state) => state.rainIntensity);
+  const setRainIntensity = useWorldPrefs((state) => state.setRainIntensity);
+  const autoTime = useWorldPrefs((state) => state.autoTime);
+  const setAutoTime = useWorldPrefs((state) => state.setAutoTime);
+  const autoWeather = useWorldPrefs((state) => state.autoWeather);
+  const setAutoWeather = useWorldPrefs((state) => state.setAutoWeather);
   const [backupBusy, setBackupBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const worldName = name ?? world.data?.name ?? "";
@@ -361,6 +367,62 @@ export function SettingsPage() {
 
       </div>
       <div className="space-y-4">
+      <Card className="p-6">
+        <h2 className="text-[17px] tracking-tight">世界の見た目</h2>
+        <p className="mt-2 text-sm text-ink-soft">
+          時間帯と天気を、端末の時刻や周期に合わせて自動で切り替えます。
+        </p>
+
+        <div className="mt-4 space-y-3">
+          {[
+            {
+              label: "時間帯を端末の時刻に合わせる",
+              value: autoTime,
+              onChange: setAutoTime,
+            },
+            {
+              label: "天気を2分ごとに変える",
+              value: autoWeather,
+              onChange: setAutoWeather,
+            },
+          ].map((item) => (
+            <label key={item.label} className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={item.value}
+                onChange={(event) => item.onChange(event.target.checked)}
+                className="size-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-line-strong bg-white/[0.06] transition checked:border-lamp checked:bg-lamp checked:shadow-[0_0_10px_rgba(226,168,105,0.4)]"
+              />
+              <span className="text-sm text-ink-soft">{item.label}</span>
+            </label>
+          ))}
+        </div>
+
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex items-baseline justify-between">
+            <label htmlFor="rain-intensity" className="text-sm font-medium">
+              雨脚
+            </label>
+            <span className="tnum text-xs text-ink-faint">
+              {Math.round(rainIntensity * 100)}%
+            </span>
+          </div>
+          <input
+            id="rain-intensity"
+            type="range"
+            min={0.15}
+            max={1}
+            step={0.05}
+            value={rainIntensity}
+            onChange={(event) => setRainIntensity(Number(event.target.value))}
+            className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/[0.1] accent-[var(--color-lamp)]"
+          />
+          <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
+            雨音の音量と、水たまりの波紋・地面の跳ね返りの強さが変わります。
+          </p>
+        </div>
+      </Card>
+
       <Card className="p-6">
         <h2 className="text-[17px] tracking-tight">サウンド</h2>
         <p className="mt-2 text-sm text-ink-soft">

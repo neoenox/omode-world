@@ -58,8 +58,11 @@ export function WorldPage() {
   const setWeather = useWorldPrefs((state) => state.setWeather);
   const footsteps = useWorldPrefs((state) => state.footsteps);
   const ambient = useWorldPrefs((state) => state.ambient);
+  const rainIntensity = useWorldPrefs((state) => state.rainIntensity);
+  const autoTime = useWorldPrefs((state) => state.autoTime);
+  const autoWeather = useWorldPrefs((state) => state.autoWeather);
 
-  useWorldAmbient({ enabled: sound && ambient, areaKey, time, weather });
+  useWorldAmbient({ enabled: sound && ambient, areaKey, time, weather, rainIntensity });
   const mode: WorldMode = profile.isTouch
     ? "orbit"
     : modeOverride ?? (searchParams.get("mode") === "gallery" ? "orbit" : "walk");
@@ -144,6 +147,7 @@ export function WorldPage() {
                 key={key}
                 type="button"
                 onClick={() => setTime(key)}
+                disabled={autoTime}
                 aria-pressed={time === key}
                 className={`rounded-full px-2.5 py-1 text-[11px] transition ${
                   time === key ? "bg-lamp font-medium text-[#1a1206]" : "text-white/70 hover:text-white"
@@ -158,6 +162,7 @@ export function WorldPage() {
                 key={key}
                 type="button"
                 onClick={() => setWeather(key)}
+                disabled={autoWeather}
                 aria-pressed={weather === key}
                 className={`rounded-full px-2.5 py-1 text-[11px] transition ${
                   weather === key ? "bg-lamp font-medium text-[#1a1206]" : "text-white/70 hover:text-white"
@@ -169,6 +174,7 @@ export function WorldPage() {
           </div>
           <button
             type="button"
+            disabled={autoTime}
             onClick={() => {
               const keys = Object.keys(TIME_PRESETS) as TimeOfDay[];
               setTime(keys[(keys.indexOf(time) + 1) % keys.length]);
@@ -180,6 +186,7 @@ export function WorldPage() {
           </button>
           <button
             type="button"
+            disabled={autoWeather}
             onClick={() => {
               const keys = Object.keys(WEATHER_PRESETS) as Weather[];
               setWeather(keys[(keys.indexOf(weather) + 1) % keys.length]);
